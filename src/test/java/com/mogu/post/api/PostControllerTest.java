@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.mogu.common.auth.WithLoginMember;
 import com.mogu.common.post.PostId;
 import com.mogu.post.domain.PlaceType;
+import com.mogu.post.domain.PostErrorCode;
 import com.mogu.post.domain.PostStatus;
 import com.mogu.post.domain.PostType;
 import com.mogu.post.domain.RecruitmentPost;
@@ -85,6 +86,7 @@ class PostControllerTest {
     @DisplayName("요청 작성자와 현재 인원과 상태를 무시하고 로그인 회원으로 등록한다")
     void ignoresClientOwnedServerFields() throws Exception {
         // given
+        when(repository.tryLockAuthor(AUTHOR)).thenReturn(true);
         var captor = org.mockito.ArgumentCaptor.forClass(RecruitmentPost.class);
         // when
         var result = mvc.perform(
@@ -300,5 +302,35 @@ class PostControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("POST_INVALID_CAPACITY"));
         verifyNoInteractions(repository);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(
+            value = PostErrorCode.class,
+            names = {"CREATE_TOO_FREQUENT", "ACTIVE_LIMIT_EXCEEDED", "FORBIDDEN_WORD_TITLE"})
+    @WithLoginMember
+    @DisplayName("악용 방지 429와 409 및 400은 코드와 고정 메시지만 반환하고 걸린 단어를 숨긴다")
+    void returnsAbuseErrorWithoutRejectedContent(PostErrorCode expected) throws Exception {
+        // given
+        when(repository.tryLockAuthor(AUTHOR)).thenReturn(expected != PostErrorCode.CREATE_TOO_FREQUENT);
+        if (expected == PostErrorCode.ACTIVE_LIMIT_EXCEEDED) {
+            when(repository.countRecruiting(any(), any())).thenReturn(5L);
+        }
+        String input = expected == PostErrorCode.FORBIDDEN_WORD_TITLE
+                ? body("PUBLIC").replace("감자 공구", "씨 발")
+                : body("PUBLIC");
+        // when
+        var response = mvc.perform(
+                post("/api/posts").contentType(MediaType.APPLICATION_JSON).content(input));
+        // then
+        String content = response.andExpect(status().is(expected.status().value()))
+                .andExpect(jsonPath("$.code").value(expected.code()))
+                .andExpect(jsonPath("$.message").value(expected.message()))
+                .andExpect(jsonPath("$.errors").doesNotExist())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(content).doesNotContain("씨 발", "씨발", "감자 공구", "비밀 장소", "37.5665", "126.978");
+        verify(repository, never()).save(any());
     }
 }

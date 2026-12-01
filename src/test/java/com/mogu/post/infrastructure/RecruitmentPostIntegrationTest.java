@@ -3,6 +3,7 @@ package com.mogu.post.infrastructure;
 import static com.mogu.post.PostFixtures.*;
 import static org.assertj.core.api.Assertions.*;
 
+import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
 import com.mogu.common.event.RecruitmentPostCreated;
 import com.mogu.common.post.PostId;
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,6 +56,13 @@ class RecruitmentPostIntegrationTest {
 
     static Clock fixedClock() {
         return CLOCK;
+    }
+
+    private MemberId author;
+
+    @BeforeEach
+    void prepareAuthor() {
+        author = new MemberId(UUID.randomUUID());
     }
 
     private final RecruitmentPostService service;
@@ -93,11 +102,11 @@ class RecruitmentPostIntegrationTest {
                 d.foodCategory(),
                 place(PlaceType.RESIDENCE));
         // when: service transaction commits before the next read transaction
-        PostId id = service.createPost(AUTHOR, input);
+        PostId id = service.createPost(author, input);
         var actual = service.getPost(id.toString()).post();
         // then
         assertThat(actual.id()).isEqualTo(id);
-        assertThat(actual.authorId()).isEqualTo(AUTHOR);
+        assertThat(actual.authorId()).isEqualTo(author);
         assertThat(actual.type()).isEqualTo(type);
         assertThat(actual.title()).isEqualTo("모집 제목");
         assertThat(actual.body()).isEqualTo("함께 나눠요\n모집합니다");
@@ -121,7 +130,7 @@ class RecruitmentPostIntegrationTest {
                 .isEqualTo(input.place());
         assertThat(events.stream(RecruitmentPostCreated.class).toList())
                 .containsExactly(new RecruitmentPostCreated(
-                        id, AUTHOR, RecruitmentPostCreated.PostType.valueOf(type.name()), NOW));
+                        id, author, RecruitmentPostCreated.PostType.valueOf(type.name()), NOW));
     }
 
     @Test
@@ -148,7 +157,7 @@ class RecruitmentPostIntegrationTest {
                 null,
                 expected);
         // when: registration commits before reading through SQL and a new service transaction
-        PostId id = service.createPost(AUTHOR, input);
+        PostId id = service.createPost(author, input);
         var stored = jdbc.queryForMap("""
             SELECT latitude, longitude, blurred_latitude, blurred_longitude
             FROM post_recruitment WHERE id = ?
@@ -174,7 +183,7 @@ class RecruitmentPostIntegrationTest {
         long count = count();
         var input = draft(PostType.GROUP_BUY, "제목", 1, 1, NOW.plusSeconds(600));
         // when / then
-        assertThatThrownBy(() -> service.createPost(AUTHOR, input)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.createPost(author, input)).isInstanceOf(BusinessException.class);
         assertThat(count()).isEqualTo(count);
         assertThat(events.stream(RecruitmentPostCreated.class)).isEmpty();
     }
@@ -186,7 +195,7 @@ class RecruitmentPostIntegrationTest {
         long count = count();
         // when
         transactions.executeWithoutResult(tx -> {
-            service.createPost(AUTHOR, draft());
+            service.createPost(author, draft());
             tx.setRollbackOnly();
         });
         // then
@@ -197,7 +206,7 @@ class RecruitmentPostIntegrationTest {
     @DisplayName("삭제 표시된 글은 없는 글과 같은 오류로 조회를 거절한다")
     void hidesDeletedPosts() {
         // given
-        PostId id = service.createPost(AUTHOR, draft());
+        PostId id = service.createPost(author, draft());
         jdbc.update(
                 "UPDATE post_recruitment SET deleted_at = ? WHERE id = ?", java.sql.Timestamp.from(NOW), id.value());
         // when / then
@@ -212,7 +221,7 @@ class RecruitmentPostIntegrationTest {
     @DisplayName("조회에서만 마감 상태를 판단하고 DB의 모집 상태를 바꾸지 않는다")
     void computesExpiredStatusWithoutDatabaseWrite() {
         // given
-        PostId id = service.createPost(AUTHOR, draft());
+        PostId id = service.createPost(author, draft());
         jdbc.update("UPDATE post_recruitment SET deadline = ? WHERE id = ?", java.sql.Timestamp.from(NOW), id.value());
         // when
         var result = service.getPost(id.toString());
@@ -227,7 +236,7 @@ class RecruitmentPostIntegrationTest {
     @DisplayName("도메인을 우회한 INSERT의 인원과 분담 금액 위반을 DB CHECK가 거절한다")
     void enforcesDatabaseChecks(int capacity, int currentCount, long price) {
         // given
-        PostId source = service.createPost(AUTHOR, draft());
+        PostId source = service.createPost(author, draft());
         long count = count();
         String sql = """
             INSERT INTO post_recruitment (id, author_id, type, title, body, capacity, current_count, share_price,
@@ -252,7 +261,7 @@ class RecruitmentPostIntegrationTest {
     @DisplayName("같은 식별자로 다시 저장하면 기존 글을 덮어쓰지 않고 실패한다")
     void rejectsDuplicateIdWithoutOverwritingExistingPost() {
         // given: first transaction commits the original post
-        PostId id = service.createPost(AUTHOR, draft());
+        PostId id = service.createPost(author, draft());
         var original = service.getPost(id.toString()).post();
         long count = count();
         var duplicate = RecruitmentPost.reconstitute(
@@ -302,7 +311,7 @@ class RecruitmentPostIntegrationTest {
                 new BigDecimal("127.032345678912345"));
         var d = draft();
         PostId id = service.createPost(
-                AUTHOR,
+                author,
                 new RecruitmentPostDraft(
                         d.type(),
                         d.title(),

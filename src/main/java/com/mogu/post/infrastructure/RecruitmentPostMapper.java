@@ -34,7 +34,8 @@ final class RecruitmentPostMapper {
                 post.place().latitude(),
                 post.place().longitude(),
                 post.place().blurredLatitude(),
-                post.place().blurredLongitude());
+                post.place().blurredLongitude(),
+                post.contentFingerprint());
     }
 
     static RecruitmentPost toDomain(RecruitmentPostJpaEntity entity) {

@@ -4,6 +4,8 @@ import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
 import com.mogu.common.event.RecruitmentPostCreated;
 import com.mogu.common.post.PostId;
+import com.mogu.post.domain.PostContentPolicy;
+import com.mogu.post.domain.PostCreationLimits;
 import com.mogu.post.domain.PostErrorCode;
 import com.mogu.post.domain.RecruitmentPost;
 import com.mogu.post.domain.RecruitmentPostDraft;
@@ -19,19 +21,41 @@ public class RecruitmentPostService {
     private final RecruitmentPostRepository repository;
     private final ApplicationEventPublisher publisher;
     private final Clock clock;
+    private final PostContentPolicy contentPolicy;
 
     public RecruitmentPostService(
             RecruitmentPostRepository repository,
             ApplicationEventPublisher publisher,
-            @Qualifier("postClock") Clock clock) {
+            @Qualifier("postClock") Clock clock,
+            PostContentPolicy contentPolicy) {
         this.repository = repository;
         this.publisher = publisher;
         this.clock = clock;
+        this.contentPolicy = contentPolicy;
     }
 
     @Transactional
     public PostId createPost(MemberId authorId, RecruitmentPostDraft draft) {
         RecruitmentPost post = RecruitmentPost.create(authorId, draft, clock.instant());
+        contentPolicy.validate(post);
+        var now = post.createdAt();
+        if (!repository.tryLockAuthor(authorId)) throw new BusinessException(PostErrorCode.CREATE_TOO_FREQUENT);
+        if (repository
+                .findLatestCreatedAt(authorId)
+                .filter(latest -> now.isBefore(latest.plus(PostCreationLimits.INTERVAL)))
+                .isPresent()) {
+            throw new BusinessException(PostErrorCode.CREATE_TOO_FREQUENT);
+        }
+        var since = now.minus(PostCreationLimits.WINDOW);
+        if (repository.countCreatedSince(authorId, since) >= PostCreationLimits.DAILY) {
+            throw new BusinessException(PostErrorCode.DAILY_LIMIT_EXCEEDED);
+        }
+        if (repository.countRecruiting(authorId, now) >= PostCreationLimits.RECRUITING) {
+            throw new BusinessException(PostErrorCode.ACTIVE_LIMIT_EXCEEDED);
+        }
+        if (repository.existsSameContentSince(authorId, post.contentFingerprint(), since)) {
+            throw new BusinessException(PostErrorCode.DUPLICATED);
+        }
         repository.save(post);
         publisher.publishEvent(new RecruitmentPostCreated(
                 post.id(),
