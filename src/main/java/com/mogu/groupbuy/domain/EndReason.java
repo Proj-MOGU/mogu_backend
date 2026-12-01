@@ -1,0 +1,17 @@
+package com.mogu.groupbuy.domain;
+
+public enum EndReason {
+    REJECTED,
+    APPLICATION_CANCELED,
+    CONDITIONS_CHANGED,
+    POST_CLOSED,
+    POST_CANCELED,
+    UNPAID,
+    PAYMENT_FAILED_SYSTEM,
+    LEFT,
+    EXPELLED,
+    MEMBER_WITHDRAWN,
+    MEMBER_SANCTIONED,
+    DISSOLVED,
+    AUTO_EXCLUDED
+}
