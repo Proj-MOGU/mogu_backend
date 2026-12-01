@@ -5,6 +5,7 @@ import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
 import com.mogu.common.error.ErrorResponse;
 import com.mogu.member.application.MemberProfileService;
+import com.mogu.member.application.ProfileImageService;
 import com.mogu.member.application.UpdateMyProfileCommand;
 import com.mogu.member.domain.MemberErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,11 +15,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -26,9 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "회원", description = "회원 프로필 조회·입력·수정")
 public class MemberProfileController {
     private final MemberProfileService service;
+    private final ProfileImageService profileImageService;
 
-    public MemberProfileController(MemberProfileService service) {
+    public MemberProfileController(MemberProfileService service, ProfileImageService profileImageService) {
         this.service = service;
+        this.profileImageService = profileImageService;
     }
 
     @GetMapping("/me")
@@ -57,8 +64,8 @@ public class MemberProfileController {
     @ApiResponse(responseCode = "200", description = "내 프로필 입력·수정 성공")
     @ApiResponse(
             responseCode = "400",
-            description =
-                    "입력값 오류 (COMMON_INVALID_INPUT, MEMBER_INVALID_NICKNAME, MEMBER_RESERVED_NICKNAME, MEMBER_INVALID_BIO)",
+            description = "입력값 오류 (COMMON_INVALID_INPUT, MEMBER_INVALID_NICKNAME, MEMBER_RESERVED_NICKNAME,"
+                    + " MEMBER_INVALID_BIO)",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "401",
@@ -82,8 +89,8 @@ public class MemberProfileController {
     @GetMapping("/{memberId}")
     @Operation(
             summary = "다른 회원 프로필 조회",
-            description =
-                    "회원 ID와 공개 항목인 닉네임, 한줄소개만 반환합니다. " + "없는 회원, 닉네임 입력 전 회원, UUID 형식이 아닌 값은 모두 같은 404 오류를 반환합니다.")
+            description = "회원 ID와 공개 항목인 닉네임, 한줄소개, 프로필 사진 조회 주소를 반환합니다. "
+                    + "없는 회원, 닉네임 입력 전 회원, UUID 형식이 아닌 값은 모두 같은 404 오류를 반환합니다.")
     @ApiResponse(responseCode = "200", description = "다른 회원 프로필 조회 성공")
     @ApiResponse(
             responseCode = "401",
@@ -103,5 +110,80 @@ public class MemberProfileController {
             throw new BusinessException(MemberErrorCode.PROFILE_NOT_FOUND);
         }
         return PublicProfileResponse.from(service.getPublicProfile(id));
+    }
+
+    @PostMapping("/me/profile-image/upload-url")
+    @Operation(
+            summary = "프로필 사진 업로드 주소 발급",
+            description = "1. 업로드 주소를 받습니다. 2. 저장소에 PUT으로 사진을 보내며 uploadHeaders를 그대로 사용합니다. 3. objectKey로 사진을"
+                    + " 확정합니다. 미완성 프로필도 JPEG, PNG, WEBP를 5MB까지 올릴 수 있습니다.")
+    @ApiResponse(responseCode = "200", description = "업로드 주소 발급 성공")
+    @ApiResponse(
+            responseCode = "400",
+            description = "입력값 오류 또는 사용할 수 없는 사진 (COMMON_INVALID_INPUT, MEMBER_INVALID_PROFILE_IMAGE)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "401",
+            description = "로그인 필요 (AUTH_UNAUTHORIZED)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "회원 프로필 없음 (MEMBER_PROFILE_NOT_FOUND)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "503",
+            description = "저장소 일시 장애 (MEMBER_PROFILE_IMAGE_STORAGE_UNAVAILABLE)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ProfileImageUploadResponse issueProfileImageUploadUrl(
+            @LoginMember MemberId memberId, @Valid @RequestBody ProfileImageUploadRequest request) {
+        return ProfileImageUploadResponse.from(
+                profileImageService.issueUploadUrl(memberId, request.contentType(), request.contentLength()));
+    }
+
+    @PutMapping("/me/profile-image")
+    @Operation(
+            summary = "프로필 사진 확정",
+            description = "1. 업로드 주소를 받습니다. 2. 저장소에 PUT으로 사진을 보내며 uploadHeaders를 그대로 사용합니다. 3. objectKey로 사진을"
+                    + " 확정합니다. 서버가 본인에게 발급한 키만 한 번 확정할 수 있습니다. 저장소의 크기·형식·파일 서명을 검사합니다."
+                    + " 서버가 사진을 복사해 저장한다. 같은 업로드 주소로 다시 올려도 프로필 사진은 바뀌지 않는다")
+    @ApiResponse(responseCode = "200", description = "사진 확정 성공: 내 프로필")
+    @ApiResponse(
+            responseCode = "400",
+            description = "입력값 오류 또는 사용할 수 없는 사진 (COMMON_INVALID_INPUT, MEMBER_INVALID_PROFILE_IMAGE)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "401",
+            description = "로그인 필요 (AUTH_UNAUTHORIZED)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "회원 프로필 없음 (MEMBER_PROFILE_NOT_FOUND)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "503",
+            description = "저장소 일시 장애 (MEMBER_PROFILE_IMAGE_STORAGE_UNAVAILABLE)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public MyProfileResponse confirmProfileImage(
+            @LoginMember MemberId memberId, @Valid @RequestBody ConfirmProfileImageRequest request) {
+        return MyProfileResponse.from(profileImageService.confirm(memberId, request.objectKey()));
+    }
+
+    @DeleteMapping("/me/profile-image")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(
+            summary = "프로필 사진 삭제",
+            description = "1. 업로드 주소를 받습니다. 2. 저장소에 PUT으로 사진을 보내며 uploadHeaders를 그대로 사용합니다. 3. objectKey로 사진을"
+                    + " 확정합니다. 확정된 사진을 삭제합니다. 사진이 없어도 204를 반환합니다. 파일은 정리 작업에서 삭제됩니다.")
+    @ApiResponse(responseCode = "204", description = "사진 삭제 성공. 사진이 없어도 성공", content = @Content)
+    @ApiResponse(
+            responseCode = "401",
+            description = "로그인 필요 (AUTH_UNAUTHORIZED)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "회원 프로필 없음 (MEMBER_PROFILE_NOT_FOUND)",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public void removeProfileImage(@LoginMember MemberId memberId) {
+        profileImageService.remove(memberId);
     }
 }

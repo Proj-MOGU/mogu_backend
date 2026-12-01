@@ -23,8 +23,26 @@ public record PublicProfileResponse(
                 description = "최대 50자, 줄바꿈 불가. 비우면 없음",
                 example = "동네 공동구매 자주 열어요",
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        String bio) {
+        String bio,
+
+        @Schema(
+                description = "프로필 사진 조회 주소. 10분 동안 유효. 앱에 오래 저장하지 않는다",
+                example = "https://storage.example.com/profile.png",
+                requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String profileImageUrl) {
     static PublicProfileResponse from(PublicProfileResult result) {
-        return new PublicProfileResponse(result.memberId().value(), result.nickname(), result.bio());
+        return new PublicProfileResponse(
+                result.memberId().value(),
+                result.nickname(),
+                result.bio(),
+                result.profileImageUrl() == null
+                        ? null
+                        : result.profileImageUrl().toString());
+    }
+
+    @Override
+    public String toString() {
+        return "PublicProfileResponse[memberId=" + memberId + ", nickname=" + nickname + ", bio=" + bio
+                + ", profileImageUrl=***]";
     }
 }

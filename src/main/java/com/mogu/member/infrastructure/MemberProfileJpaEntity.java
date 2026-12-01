@@ -8,6 +8,7 @@ import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
@@ -40,6 +41,9 @@ public class MemberProfileJpaEntity implements Persistable<UUID> {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    @Column(name = "profile_image_key", length = 200, unique = true)
+    private String profileImageKey;
+
     @Transient
     private boolean newEntity = true;
 
@@ -53,8 +57,20 @@ public class MemberProfileJpaEntity implements Persistable<UUID> {
         this.nickname = nickname;
         this.nicknameKey = nicknameKey;
         this.bio = bio;
-        this.nicknameChangedAt = nicknameChangedAt;
-        this.updatedAt = updatedAt;
+        this.nicknameChangedAt = truncate(nicknameChangedAt);
+        this.updatedAt = truncate(updatedAt);
+    }
+
+    void updateProfileImageKey(String profileImageKey) {
+        this.profileImageKey = profileImageKey;
+    }
+
+    public String getProfileImageKey() {
+        return profileImageKey;
+    }
+
+    private static Instant truncate(Instant value) {
+        return value == null ? null : value.truncatedTo(ChronoUnit.MICROS);
     }
 
     public String getNickname() {
@@ -81,8 +97,8 @@ public class MemberProfileJpaEntity implements Persistable<UUID> {
 
     MemberProfileJpaEntity(UUID memberId, Instant registeredAt, Instant createdAt) {
         this.memberId = Objects.requireNonNull(memberId);
-        this.registeredAt = Objects.requireNonNull(registeredAt);
-        this.createdAt = Objects.requireNonNull(createdAt);
+        this.registeredAt = Objects.requireNonNull(registeredAt).truncatedTo(ChronoUnit.MICROS);
+        this.createdAt = Objects.requireNonNull(createdAt).truncatedTo(ChronoUnit.MICROS);
     }
 
     @Override

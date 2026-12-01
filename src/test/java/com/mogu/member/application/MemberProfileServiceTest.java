@@ -2,6 +2,7 @@ package com.mogu.member.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
@@ -11,6 +12,7 @@ import com.mogu.member.domain.MemberErrorCode;
 import com.mogu.member.domain.MemberProfile;
 import com.mogu.member.domain.MemberProfileRepository;
 import com.mogu.member.domain.Nickname;
+import com.mogu.member.domain.ProfileImageCleanupRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,7 +37,11 @@ class MemberProfileServiceTest {
         Instant registeredAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         Instant createdAt = registeredAt.plusSeconds(10).truncatedTo(ChronoUnit.MICROS);
         MemberProfileService service = new MemberProfileService(
-                repository, Clock.fixed(createdAt, ZoneOffset.UTC), new MemberProperties(null));
+                repository,
+                Clock.fixed(createdAt, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
 
         // when
         service.createIncompleteProfile(new CreateMemberProfileCommand(memberId, registeredAt));
@@ -58,7 +64,11 @@ class MemberProfileServiceTest {
         MemberProfile existing = MemberProfile.create(memberId, registeredAt);
         repository.save(existing, createdAt);
         MemberProfileService service = new MemberProfileService(
-                repository, Clock.fixed(createdAt.plusSeconds(60), ZoneOffset.UTC), new MemberProperties(null));
+                repository,
+                Clock.fixed(createdAt.plusSeconds(60), ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
 
         // when
         service.createIncompleteProfile(new CreateMemberProfileCommand(memberId, registeredAt.plusSeconds(30)));
@@ -82,8 +92,12 @@ class MemberProfileServiceTest {
             }
         };
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        MemberProfileService service =
-                new MemberProfileService(repository, Clock.fixed(now, ZoneOffset.UTC), new MemberProperties(null));
+        MemberProfileService service = new MemberProfileService(
+                repository,
+                Clock.fixed(now, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         MemberRegisteredEventListener listener = new MemberRegisteredEventListener(service);
         var event = new MemberRegistered(new MemberId(UUID.randomUUID()), now);
 
@@ -99,8 +113,12 @@ class MemberProfileServiceTest {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         MemberId id = new MemberId(UUID.randomUUID());
         repository.save(MemberProfile.create(id, now), now);
-        MemberProfileService service =
-                new MemberProfileService(repository, Clock.fixed(now, ZoneOffset.UTC), new MemberProperties(null));
+        MemberProfileService service = new MemberProfileService(
+                repository,
+                Clock.fixed(now, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         // when
         MyProfileResult result = service.getMyProfile(id);
         // then
@@ -119,8 +137,12 @@ class MemberProfileServiceTest {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         MemberId id = new MemberId(UUID.randomUUID());
         repository.save(MemberProfile.create(id, now), now);
-        MemberProfileService service =
-                new MemberProfileService(repository, Clock.fixed(now, ZoneOffset.UTC), new MemberProperties(null));
+        MemberProfileService service = new MemberProfileService(
+                repository,
+                Clock.fixed(now, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         String nickname = "N" + UUID.randomUUID().toString().substring(0, 8);
         // when
         MyProfileResult result =
@@ -131,7 +153,7 @@ class MemberProfileServiceTest {
         assertThat(result.bio()).isEqualTo("소개");
         assertThat(result.completed()).isTrue();
         assertThat(result.nicknameChangeableAt()).isNull();
-        assertThat(service.getPublicProfile(id)).isEqualTo(new PublicProfileResult(id, nickname, "소개"));
+        assertThat(service.getPublicProfile(id)).isEqualTo(new PublicProfileResult(id, nickname, "소개", null));
         assertThat(service.updateMyProfile(new UpdateMyProfileCommand(id, nickname, null))
                         .bio())
                 .isNull();
@@ -147,8 +169,12 @@ class MemberProfileServiceTest {
         MemberId second = new MemberId(UUID.randomUUID());
         repository.save(MemberProfile.create(first, now), now);
         repository.save(MemberProfile.create(second, now), now);
-        MemberProfileService service =
-                new MemberProfileService(repository, Clock.fixed(now, ZoneOffset.UTC), new MemberProperties(null));
+        MemberProfileService service = new MemberProfileService(
+                repository,
+                Clock.fixed(now, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         String nickname = "N" + UUID.randomUUID().toString().substring(0, 8);
         service.updateMyProfile(new UpdateMyProfileCommand(first, nickname, null));
         // when / then
@@ -172,8 +198,12 @@ class MemberProfileServiceTest {
         MemberId missing = new MemberId(UUID.randomUUID());
         MemberId incomplete = new MemberId(UUID.randomUUID());
         repository.save(MemberProfile.create(incomplete, now), now);
-        MemberProfileService service =
-                new MemberProfileService(repository, Clock.fixed(now, ZoneOffset.UTC), new MemberProperties(null));
+        MemberProfileService service = new MemberProfileService(
+                repository,
+                Clock.fixed(now, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         // when / then
         for (Runnable action : new Runnable[] {
             () -> service.getMyProfile(missing),
@@ -202,8 +232,12 @@ class MemberProfileServiceTest {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         MemberId id = new MemberId(UUID.randomUUID());
         repository.save(MemberProfile.create(id, now), now);
-        MemberProfileService service =
-                new MemberProfileService(repository, Clock.fixed(now, ZoneOffset.UTC), new MemberProperties(null));
+        MemberProfileService service = new MemberProfileService(
+                repository,
+                Clock.fixed(now, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         String inputBio = expected == MemberErrorCode.INVALID_BIO ? bio.repeat(26) : bio;
         // when / then
         assertThatThrownBy(() -> service.updateMyProfile(new UpdateMyProfileCommand(id, nickname, inputBio)))
@@ -225,11 +259,15 @@ class MemberProfileServiceTest {
                 MemberProfile.reconstitute(
                         id, now.minusSeconds(60), Nickname.reconstitute("Admin1"), Bio.reconstitute("소개"), null, now),
                 now);
-        MemberProfileService service =
-                new MemberProfileService(repository, Clock.fixed(now, ZoneOffset.UTC), new MemberProperties(null));
+        MemberProfileService service = new MemberProfileService(
+                repository,
+                Clock.fixed(now, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         // when / then
         assertThat(service.getMyProfile(id).nickname()).isEqualTo("Admin1");
-        assertThat(service.getPublicProfile(id)).isEqualTo(new PublicProfileResult(id, "Admin1", "소개"));
+        assertThat(service.getPublicProfile(id)).isEqualTo(new PublicProfileResult(id, "Admin1", "소개", null));
         assertThat(service.updateMyProfile(new UpdateMyProfileCommand(id, "새별명", "새 소개"))
                         .nickname())
                 .isEqualTo("새별명");
@@ -248,7 +286,11 @@ class MemberProfileServiceTest {
         profile.updateProfile(Nickname.of("별명12"), Bio.of(null), now);
         repository.save(profile, now);
         MemberProfileService service = new MemberProfileService(
-                repository, Clock.fixed(now, ZoneOffset.UTC), new MemberProperties(Duration.ofDays(7)));
+                repository,
+                Clock.fixed(now, ZoneOffset.UTC),
+                new MemberProperties(Duration.ofDays(7)),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
 
         // when
         service.withdraw(id, withdrawnAt);
@@ -269,9 +311,17 @@ class MemberProfileServiceTest {
         repository.save(MemberProfile.create(id, releasedAt.minusSeconds(60)), releasedAt);
         repository.holdNickname(Nickname.of("별명12"), releasedAt);
         MemberProfileService beforeRelease = new MemberProfileService(
-                repository, Clock.fixed(releasedAt.minusNanos(1), ZoneOffset.UTC), new MemberProperties(null));
+                repository,
+                Clock.fixed(releasedAt.minusNanos(1), ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         MemberProfileService atRelease = new MemberProfileService(
-                repository, Clock.fixed(releasedAt, ZoneOffset.UTC), new MemberProperties(null));
+                repository,
+                Clock.fixed(releasedAt, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         UpdateMyProfileCommand command = new UpdateMyProfileCommand(id, "  별명12  ", null);
 
         // when / then

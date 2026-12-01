@@ -3,10 +3,14 @@ package com.mogu.member.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.mogu.common.auth.MemberId;
 import com.mogu.common.auth.WithLoginMember;
 import com.mogu.common.error.BusinessException;
@@ -15,8 +19,13 @@ import com.mogu.member.domain.Bio;
 import com.mogu.member.domain.MemberErrorCode;
 import com.mogu.member.domain.MemberProfile;
 import com.mogu.member.domain.MemberProfileRepository;
+import com.mogu.member.domain.ProfileImageCleanupRepository;
+import com.mogu.member.domain.ProfileImageKey;
+import com.mogu.member.domain.ProfileImageType;
+import com.mogu.member.domain.ProfileImageUploadKey;
 import com.mogu.member.infrastructure.JpaMemberProfileRepository;
 import jakarta.persistence.EntityManager;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -47,6 +56,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -55,7 +65,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest
+@SpringBootTest(properties = "mogu.member.profile-image.cleanup-enabled=false")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(MemberWithdrawnEventListenerIntegrationTest.ClockConfig.class)
@@ -69,6 +79,10 @@ class MemberWithdrawnEventListenerIntegrationTest {
     @ServiceConnection
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6");
 
+    @MockitoSpyBean
+    private ProfileImageStorage storage;
+
+    private final ProfileImageCleanupRepository imageCleanup;
     private final ApplicationEventPublisher publisher;
     private final MemberProfileService service;
     private final MemberProfileRepository profiles;
@@ -82,6 +96,7 @@ class MemberWithdrawnEventListenerIntegrationTest {
     @Autowired
     MemberWithdrawnEventListenerIntegrationTest(
             ApplicationEventPublisher publisher,
+            ProfileImageCleanupRepository imageCleanup,
             MemberProfileService service,
             MemberProfileRepository profiles,
             JpaMemberProfileRepository jpaProfiles,
@@ -91,6 +106,7 @@ class MemberWithdrawnEventListenerIntegrationTest {
             @Qualifier("memberClock") MutableMemberClock clock,
             PlatformTransactionManager transactionManager) {
         this.publisher = publisher;
+        this.imageCleanup = imageCleanup;
         this.service = service;
         this.profiles = profiles;
         this.jpaProfiles = jpaProfiles;
@@ -438,6 +454,152 @@ class MemberWithdrawnEventListenerIntegrationTest {
             withdrawal.get(20, TimeUnit.SECONDS);
         }
         assertThat(countProfiles(memberId)).isZero();
+    }
+
+    @Test
+    @DisplayName("사진 있는 회원 탈퇴는 프로필을 즉시 정리하고 업로드는 10분 뒤로 예약하며 저장소를 호출하지 않는다")
+    void schedulesImageCleanupOnWithdrawalWithoutStorageCalls() {
+        // given
+        MemberId memberId = createProfile(nickname());
+        ProfileImageKey active = ProfileImageKey.issue(memberId, ProfileImageType.PNG);
+        ProfileImageUploadKey pending = ProfileImageUploadKey.issue(memberId, ProfileImageType.WEBP);
+        transactions.executeWithoutResult(status -> {
+            MemberProfile profile = profiles.findByIdForUpdate(memberId).orElseThrow();
+            profile.changeProfileImage(active, NOW);
+            profiles.update(profile);
+            imageCleanup.registerUpload(pending, memberId, NOW.plusSeconds(3600), NOW);
+        });
+        clearInvocations(storage);
+
+        // when
+        withdraw(memberId, NOW);
+
+        // then
+        assertThat(countProfiles(memberId)).isZero();
+        assertThat(imageCleanup.findDueKeys(NOW, 1000)).contains(active.value()).doesNotContain(pending.value());
+        assertThat(imageCleanup.findDueKeys(NOW.plusSeconds(600).minusNanos(1000), 1000))
+                .contains(active.value())
+                .doesNotContain(pending.value());
+        assertThat(imageCleanup.findDueKeys(NOW.plusSeconds(600), 1000)).contains(active.value(), pending.value());
+        assertDeletion(active.value(), NOW);
+        assertDeletion(pending.value(), NOW.plusSeconds(600));
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    @DisplayName("탈퇴 트랜잭션 롤백은 사진 정리 예약과 업로드 만료 당김을 취소한다")
+    void rollsBackImageCleanupWithWithdrawal() {
+        // given
+        MemberId memberId = createProfile(nickname());
+        ProfileImageKey active = ProfileImageKey.issue(memberId, ProfileImageType.PNG);
+        ProfileImageUploadKey pending = ProfileImageUploadKey.issue(memberId, ProfileImageType.WEBP);
+        transactions.executeWithoutResult(status -> {
+            MemberProfile profile = profiles.findByIdForUpdate(memberId).orElseThrow();
+            profile.changeProfileImage(active, NOW);
+            profiles.update(profile);
+            imageCleanup.registerUpload(pending, memberId, NOW.plusSeconds(3600), NOW);
+        });
+        clearInvocations(storage);
+
+        // when
+        transactions.executeWithoutResult(status -> {
+            publisher.publishEvent(new MemberWithdrawn(memberId, NOW));
+            assertThat(imageCleanup.findDueKeys(NOW, 1000))
+                    .contains(active.value())
+                    .doesNotContain(pending.value());
+            assertThat(imageCleanup.findDueKeys(NOW.plusSeconds(600), 1000)).contains(active.value(), pending.value());
+            assertDeletion(active.value(), NOW);
+            assertDeletion(pending.value(), NOW.plusSeconds(600));
+            status.setRollbackOnly();
+        });
+
+        // then
+        assertThat(profiles.findById(memberId).orElseThrow().profileImageKey()).isEqualTo(active);
+        assertThat(imageCleanup.findDueKeys(NOW.plusSeconds(600), 1000))
+                .doesNotContain(active.value(), pending.value());
+        assertThat(imageCleanup.findDueKeys(NOW.plusSeconds(3600), 1000)).contains(pending.value());
+        assertThat(jdbc.sql("SELECT count(*) FROM member_profile_image_cleanup WHERE object_key = :key")
+                        .param("key", active.value())
+                        .query(Long.class)
+                        .single())
+                .isZero();
+        assertThat(jdbc.sql("SELECT delete_after FROM member_profile_image_cleanup WHERE object_key = :key")
+                        .param("key", pending.value())
+                        .query((rs, row) -> rs.getTimestamp(1).toInstant())
+                        .single())
+                .isEqualTo(NOW.plusSeconds(3600));
+        assertThat(jdbc.sql("SELECT purpose FROM member_profile_image_cleanup WHERE object_key = :key")
+                        .param("key", pending.value())
+                        .query(String.class)
+                        .single())
+                .isEqualTo("UPLOAD");
+        assertThat(jdbc.sql("SELECT confirm_until FROM member_profile_image_cleanup WHERE object_key = :key")
+                        .param("key", pending.value())
+                        .query((rs, row) -> rs.getTimestamp(1).toInstant())
+                        .single())
+                .isEqualTo(NOW.plusSeconds(3600));
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    @DisplayName("프로필이 없어도 탈퇴는 남아 있는 업로드 대기를 10분 뒤 정리하도록 당긴다")
+    void expeditesUploadsEvenWithoutProfile() {
+        // given
+        MemberId missing = new MemberId(UUID.randomUUID());
+        ProfileImageUploadKey pending = ProfileImageUploadKey.issue(missing, ProfileImageType.PNG);
+        transactions.executeWithoutResult(
+                status -> imageCleanup.registerUpload(pending, missing, NOW.plusSeconds(3600), NOW));
+        clearInvocations(storage);
+        // when
+        withdraw(missing, NOW);
+        // then
+        assertThat(imageCleanup.findDueKeys(NOW, 1000)).doesNotContain(pending.value());
+        assertThat(imageCleanup.findDueKeys(NOW.plusSeconds(600).minusNanos(1000), 1000))
+                .doesNotContain(pending.value());
+        assertThat(imageCleanup.findDueKeys(NOW.plusSeconds(600), 1000)).contains(pending.value());
+        assertDeletion(pending.value(), NOW.plusSeconds(600));
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    @WithLoginMember(API_MEMBER_ID)
+    @DisplayName("현재 형식과 다른 저장 키도 내 프로필 조회와 탈퇴가 성공하며 즉시 정리 예약된다")
+    void readsAndWithdrawsProfileWithLegacyStoredImageKey() throws Exception {
+        // given
+        MemberId memberId = createApiProfile();
+        String legacyKey = "legacy/avatar-" + UUID.randomUUID() + ".png";
+        jdbc.sql("UPDATE member_profile SET profile_image_key = :key WHERE member_id = :id")
+                .param("key", legacyKey)
+                .param("id", memberId.value())
+                .update();
+
+        // when / then
+        String response = mvc.perform(get("/api/members/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profileImageUrl").isString())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.parse(response).read("$.profileImageUrl", String.class))
+                .contains(legacyKey);
+        clearInvocations(storage);
+        assertThatCode(() -> withdraw(memberId, NOW)).doesNotThrowAnyException();
+        assertThat(countProfiles(memberId)).isZero();
+        assertThat(imageCleanup.findDueKeys(NOW, 1000)).contains(legacyKey);
+        assertDeletion(legacyKey, NOW);
+        verifyNoInteractions(storage);
+    }
+
+    private void assertDeletion(String key, Instant deleteAfter) {
+        assertThat(jdbc.sql("""
+            SELECT purpose = 'DELETE' AND confirm_until IS NULL AND delete_after = :deleteAfter
+            FROM member_profile_image_cleanup WHERE object_key = :key
+            """)
+                        .param("key", key)
+                        .param("deleteAfter", Timestamp.from(deleteAfter))
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
     }
 
     private MemberId createProfile(String nickname) {

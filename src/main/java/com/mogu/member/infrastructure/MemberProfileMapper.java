@@ -4,6 +4,7 @@ import com.mogu.common.auth.MemberId;
 import com.mogu.member.domain.Bio;
 import com.mogu.member.domain.MemberProfile;
 import com.mogu.member.domain.Nickname;
+import com.mogu.member.domain.ProfileImageKey;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +17,8 @@ public class MemberProfileMapper {
                 entity.getNickname() == null ? null : Nickname.reconstitute(entity.getNickname()),
                 Bio.reconstitute(entity.getBio()),
                 entity.getNicknameChangedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getProfileImageKey() == null ? null : ProfileImageKey.reconstitute(entity.getProfileImageKey()));
     }
 
     public MemberProfileJpaEntity toJpaEntity(MemberProfile profile, Instant createdAt) {
@@ -33,5 +35,9 @@ public class MemberProfileMapper {
                 profile.bio().value(),
                 profile.nicknameChangedAt(),
                 profile.updatedAt());
+        entity.updateProfileImageKey(
+                profile.profileImageKey() == null
+                        ? null
+                        : profile.profileImageKey().value());
     }
 }

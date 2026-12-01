@@ -4,6 +4,12 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
+mogu:
+  storage:
+    endpoint: ${MOGU_STORAGE_ENDPOINT}
+    access-key: ${MOGU_STORAGE_ACCESS_KEY}
+    secret-key: ${MOGU_STORAGE_SECRET_KEY}
+
 springdoc:
   api-docs:
     enabled: false

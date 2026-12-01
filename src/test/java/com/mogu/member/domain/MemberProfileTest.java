@@ -128,6 +128,31 @@ class MemberProfileTest {
                         error -> assertThat(error.errorCode()).isEqualTo(MemberErrorCode.INVALID_NICKNAME));
     }
 
+    @Test
+    @DisplayName("사진 교체와 삭제는 이전 키를 반환하며 같은 사진과 빈 삭제는 갱신하지 않는다")
+    void changesAndRemovesProfileImage() {
+        // given
+        MemberProfile profile = MemberProfile.create(new MemberId(UUID.randomUUID()), clock.instant());
+        ProfileImageKey first = ProfileImageKey.issue(profile.memberId(), ProfileImageType.PNG);
+        ProfileImageKey second = ProfileImageKey.issue(profile.memberId(), ProfileImageType.WEBP);
+        Instant now = clock.instant();
+        // when / then
+        assertThat(profile.removeProfileImage(now)).isEmpty();
+        assertThat(profile.updatedAt()).isNull();
+        assertThat(profile.changeProfileImage(first, now)).isEmpty();
+        assertThat(profile.profileImageKey()).isEqualTo(first);
+        assertThat(profile.updatedAt()).isEqualTo(now);
+        assertThat(profile.changeProfileImage(first, now.plusSeconds(1))).isEmpty();
+        assertThat(profile.updatedAt()).isEqualTo(now);
+        assertThat(profile.changeProfileImage(second, now.plusSeconds(2))).contains(first);
+        assertThat(profile.updatedAt()).isEqualTo(now.plusSeconds(2));
+        assertThat(profile.removeProfileImage(now.plusSeconds(3))).contains(second);
+        assertThat(profile.profileImageKey()).isNull();
+        assertThat(profile.updatedAt()).isEqualTo(now.plusSeconds(3));
+        assertThat(profile.removeProfileImage(now.plusSeconds(4))).isEmpty();
+        assertThat(profile.updatedAt()).isEqualTo(now.plusSeconds(3));
+    }
+
     private MemberProfile changedProfile() {
         MemberProfile profile = MemberProfile.create(new MemberId(UUID.randomUUID()), clock.instant());
         profile.updateProfile(Nickname.of("처음별명"), Bio.of(null), clock.instant());
