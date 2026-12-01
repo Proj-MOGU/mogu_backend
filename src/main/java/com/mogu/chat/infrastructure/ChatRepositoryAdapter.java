@@ -1,6 +1,8 @@
 package com.mogu.chat.infrastructure;
 
 import com.mogu.chat.domain.ChatMessage;
+import com.mogu.chat.domain.ChatMessageReport;
+import com.mogu.chat.domain.ChatMessageReportStatus;
 import com.mogu.chat.domain.ChatRepository;
 import com.mogu.chat.domain.ChatRoom;
 import com.mogu.chat.domain.ChatRoomMember;
@@ -10,8 +12,10 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
@@ -153,5 +157,93 @@ public class ChatRepositoryAdapter implements ChatRepository {
                 query.getResultList().stream().map(mapper::toDomain).toList());
         if (afterSeq == null) Collections.reverse(result);
         return List.copyOf(result);
+    }
+
+    @Override
+    public Optional<ChatMessage> findMessage(UUID messageId) {
+        return Optional.ofNullable(entityManager.find(ChatMessageJpaEntity.class, messageId))
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<ChatMessage> findLockedMessage(UUID messageId) {
+        // Preserve pending changes when multiple events arrive in the publisher's transaction.
+        entityManager.flush();
+        return entityManager
+                .createQuery("select m from ChatMessageJpaEntity m where m.id = :id", ChatMessageJpaEntity.class)
+                .setParameter("id", messageId)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList()
+                .stream()
+                .findFirst()
+                .map(entity -> {
+                    // TS-0003: lock acquisition alone does not reload a managed instance.
+                    entityManager.refresh(entity, LockModeType.PESSIMISTIC_WRITE);
+                    return mapper.toDomain(entity);
+                });
+    }
+
+    @Override
+    public void updateMessageHiddenForAll(UUID messageId, boolean hiddenForAll) {
+        entityManager.find(ChatMessageJpaEntity.class, messageId).hiddenForAll = hiddenForAll;
+    }
+
+    @Override
+    public Optional<ChatMessageReport> findReport(UUID reportId) {
+        return entityManager
+                .createQuery(
+                        "select r from ChatMessageReportJpaEntity r where r.reportId = :id",
+                        ChatMessageReportJpaEntity.class)
+                .setParameter("id", reportId)
+                .getResultList()
+                .stream()
+                .findFirst()
+                .map(entity -> {
+                    // The caller may have read reports before another transaction obtained the message lock.
+                    entityManager.refresh(entity);
+                    return mapper.toDomain(entity);
+                });
+    }
+
+    @Override
+    public void insertReport(ChatMessageReport report) {
+        entityManager.persist(mapper.toJpaEntity(report));
+    }
+
+    @Override
+    public void updateReport(ChatMessageReport report) {
+        var entity = entityManager.find(ChatMessageReportJpaEntity.class, report.id());
+        entity.status = report.status();
+        entity.updatedAt = report.updatedAt();
+    }
+
+    @Override
+    public List<ChatMessageReport> findReports(UUID messageId) {
+        return entityManager
+                .createQuery(
+                        "select r from ChatMessageReportJpaEntity r where r.messageId = :id",
+                        ChatMessageReportJpaEntity.class)
+                .setParameter("id", messageId)
+                .getResultList()
+                .stream()
+                .map(entity -> {
+                    entityManager.refresh(entity);
+                    return mapper.toDomain(entity);
+                })
+                .toList();
+    }
+
+    @Override
+    public Set<UUID> findPersonallyHiddenMessageIds(List<UUID> messageIds, MemberId memberId) {
+        if (messageIds.isEmpty()) return Set.of();
+        return new HashSet<>(entityManager
+                .createQuery("""
+                    select distinct r.messageId from ChatMessageReportJpaEntity r
+                    where r.messageId in :ids and r.reporterId = :memberId and r.status in :statuses
+                    """, UUID.class)
+                .setParameter("ids", messageIds)
+                .setParameter("memberId", memberId.value())
+                .setParameter("statuses", List.of(ChatMessageReportStatus.REPORTED, ChatMessageReportStatus.UPHELD))
+                .getResultList());
     }
 }

@@ -27,22 +27,34 @@ public class ChatMessageService {
                 .orElseThrow(() -> new BusinessException(ChatErrorCode.CHAT_ROOM_NOT_FOUND));
         getActiveMember(roomId, memberId);
         var existing = repository.findMessage(roomId, memberId, key);
-        if (existing.isPresent()) return new SendMessageResult(existing.get(), false);
+        if (existing.isPresent()) {
+            ChatMessage message = existing.get();
+            boolean personallyHidden = repository
+                    .findPersonallyHiddenMessageIds(List.of(message.id()), memberId)
+                    .contains(message.id());
+            return new SendMessageResult(ChatMessageResult.from(message, personallyHidden), false);
+        }
         if (!room.isOpen()) throw new BusinessException(ChatErrorCode.CHAT_ROOM_CLOSED);
         ChatMessage message = ChatMessage.text(roomId, room.nextSeq(), memberId, content, key, Instant.now());
         repository.updateRoom(room);
         repository.insertMessage(message);
-        return new SendMessageResult(message, true);
+        return new SendMessageResult(ChatMessageResult.from(message, false), true);
     }
 
     @Transactional(readOnly = true)
-    public List<ChatMessage> getMessages(UUID roomId, MemberId memberId, Long afterSeq, Long beforeSeq, int size) {
+    public List<ChatMessageResult> getMessages(
+            UUID roomId, MemberId memberId, Long afterSeq, Long beforeSeq, int size) {
         if (afterSeq != null && beforeSeq != null) {
             throw new BusinessException(ChatErrorCode.CHAT_INVALID_MESSAGE_RANGE);
         }
         repository.findRoom(roomId).orElseThrow(() -> new BusinessException(ChatErrorCode.CHAT_ROOM_NOT_FOUND));
         ChatRoomMember member = getActiveMember(roomId, memberId);
-        return repository.findMessages(roomId, member.firstVisibleSeq(), afterSeq, beforeSeq, size);
+        var messages = repository.findMessages(roomId, member.firstVisibleSeq(), afterSeq, beforeSeq, size);
+        var hiddenIds = repository.findPersonallyHiddenMessageIds(
+                messages.stream().map(ChatMessage::id).toList(), memberId);
+        return messages.stream()
+                .map(message -> ChatMessageResult.from(message, hiddenIds.contains(message.id())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
