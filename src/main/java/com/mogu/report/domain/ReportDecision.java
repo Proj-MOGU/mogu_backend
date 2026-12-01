@@ -71,6 +71,15 @@ public final class ReportDecision {
         return decidedAt;
     }
 
+    public static ReportDecision dismiss(UUID reportId, OperatorId operatorId, String reason, Instant now) {
+        if (reason == null || reason.isBlank() || reason.length() > 1000)
+            throw new BusinessException(ReportErrorCode.REPORT_INVALID_REASON);
+        if (reportId == null || operatorId == null || now == null)
+            throw new BusinessException(ReportErrorCode.REPORT_INVALID_INPUT);
+        return new ReportDecision(
+                UUID.randomUUID(), reportId, ReportDecisionResult.DISMISSED, null, operatorId, reason, now);
+    }
+
     public static ReportDecision uphold(
             UUID reportId, UUID dispositionId, OperatorId operatorId, String reason, Instant now) {
         if (reportId == null
