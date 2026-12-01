@@ -59,6 +59,13 @@ class OpenApiSpecTest {
         assertThat(missingSuccessResponses)
                 .as(missingSuccessResponseMessage(missingSuccessResponses))
                 .isEmpty();
+        List<String> exposed = loginParametersExposed(spec);
+        assertThat(exposed)
+                .as(
+                        "인증이 채우는 매개변수가 요청 파라미터로 노출됨: %s. @LoginMember·@LoginOperator 매개변수는 공통 springdoc 설정이 숨긴다."
+                                + " 설정(OpenApiConfig)을 확인한다.",
+                        exposed)
+                .isEmpty();
         assertThat(spec.path("paths").propertyNames())
                 .allSatisfy(path -> assertThat(path).startsWith("/api/"));
         for (String path : List.of("nonce", "login/{provider}", "refresh", "logout")) {
@@ -96,6 +103,43 @@ class OpenApiSpecTest {
         Files.createDirectories(target.getParent());
         Files.write(target, first);
         assertThat(Files.readAllBytes(target)).isEqualTo(second);
+    }
+
+    @Test
+    @DisplayName("개별 숨김 어노테이션 없는 내 정보 API의 회원 식별자는 스펙에 노출되지 않는다")
+    void hidesLoginMemberInMyProfileOperations() throws Exception {
+        // given / when
+        JsonNode spec = json.readTree(generateSpec());
+
+        // then
+        for (String method : List.of("get", "put")) {
+            JsonNode operation = spec.path("paths").path("/api/members/me").path(method);
+            assertThat(operation.isMissingNode())
+                    .as(method + " /api/members/me")
+                    .isFalse();
+            for (JsonNode parameter : operation.path("parameters")) {
+                assertThat(parameter.path("name").asText()).isNotEqualTo("memberId");
+            }
+        }
+        assertThat(loginParametersExposed(spec)).isEmpty();
+    }
+
+    static List<String> loginParametersExposed(JsonNode spec) {
+        List<String> exposed = new ArrayList<>();
+        JsonNode paths = spec.path("paths");
+        for (String path : paths.propertyNames()) {
+            for (String method : List.of("delete", "get", "head", "options", "patch", "post", "put", "trace")) {
+                for (JsonNode parameter : paths.path(path).path(method).path("parameters")) {
+                    String location = parameter.path("in").asText();
+                    String name = parameter.path("name").asText();
+                    if (List.of("query", "header", "cookie").contains(location)
+                            && List.of("memberId", "operatorId").contains(name)) {
+                        exposed.add(method.toUpperCase(Locale.ROOT) + " " + path + " " + name);
+                    }
+                }
+            }
+        }
+        return exposed.stream().sorted().toList();
     }
 
     static String missingSuccessResponseMessage(List<String> missing) {
