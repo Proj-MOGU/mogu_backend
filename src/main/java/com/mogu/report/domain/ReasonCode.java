@@ -1,0 +1,16 @@
+package com.mogu.report.domain;
+
+public enum ReasonCode {
+    FRAUD,
+    NO_PAYMENT_NO_SHOW,
+    PRICE_INFLATION,
+    OFF_PLATFORM_DEAL,
+    PROHIBITED_ITEM,
+    SPAM_AD,
+    ABUSIVE_LANGUAGE,
+    SEXUAL_HARASSMENT,
+    THREAT_STALKING,
+    IMPERSONATION,
+    INAPPROPRIATE_PROFILE,
+    OTHER
+}
