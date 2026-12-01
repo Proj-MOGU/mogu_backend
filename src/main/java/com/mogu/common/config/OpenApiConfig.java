@@ -1,16 +1,23 @@
 package com.mogu.common.config;
 
+import com.mogu.common.auth.LoginMember;
+import com.mogu.common.auth.LoginOperator;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfig {
+    static {
+        SpringDocUtils.getConfig().addAnnotationsToIgnore(LoginMember.class, LoginOperator.class);
+    }
+
     @Bean
     OpenAPI openApi() {
         return new OpenAPI()

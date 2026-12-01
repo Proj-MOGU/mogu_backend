@@ -233,6 +233,245 @@
         },
         "type" : "object"
       },
+      "DismissReportsRequest" : {
+        "properties" : {
+          "reason" : {
+            "description" : "처리 사유",
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "reportIds" : {
+            "description" : "신고 ID 목록",
+            "example" : [
+              "00000000-0000-7000-8000-000000000001"
+            ],
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 100,
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "reason",
+          "reportIds"
+        ],
+        "type" : "object"
+      },
+      "DismissReportsResponse" : {
+        "properties" : {
+          "dismissedReportIds" : {
+            "description" : "기각된 신고 ID 목록",
+            "example" : [
+              "00000000-0000-7000-8000-000000000001"
+            ],
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "DisposeRequest" : {
+        "properties" : {
+          "detail" : {
+            "description" : "상세 사유",
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "durationDays" : {
+            "description" : "기간 정지 일수",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "idToken" : {
+            "description" : "재인증 ID Token",
+            "type" : "string"
+          },
+          "provider" : {
+            "description" : "재인증 소셜 제공자",
+            "type" : "string"
+          },
+          "reasonCode" : {
+            "description" : "신고 사유 코드",
+            "enum" : [
+              "FRAUD",
+              "NO_PAYMENT_NO_SHOW",
+              "PRICE_INFLATION",
+              "OFF_PLATFORM_DEAL",
+              "PROHIBITED_ITEM",
+              "SPAM_AD",
+              "ABUSIVE_LANGUAGE",
+              "SEXUAL_HARASSMENT",
+              "THREAT_STALKING",
+              "IMPERSONATION",
+              "INAPPROPRIATE_PROFILE",
+              "OTHER"
+            ],
+            "type" : "string"
+          },
+          "reportIds" : {
+            "description" : "신고 ID 목록",
+            "example" : [
+              "00000000-0000-7000-8000-000000000001"
+            ],
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 100,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "targetMemberId" : {
+            "description" : "처분 대상 회원 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "description" : "처분 종류",
+            "enum" : [
+              "WARNING",
+              "SUSPENSION",
+              "PERMANENT_BAN"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "detail",
+          "reasonCode",
+          "reportIds",
+          "targetMemberId",
+          "type"
+        ],
+        "type" : "object"
+      },
+      "DispositionHistoryResponse" : {
+        "properties" : {
+          "decidedAt" : {
+            "description" : "판단 시각",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "detail" : {
+            "description" : "상세 사유",
+            "type" : "string"
+          },
+          "dispositionId" : {
+            "description" : "처분 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "durationDays" : {
+            "description" : "기간 정지 일수",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "endsAt" : {
+            "description" : "처분 종료 시각. 경고와 영구 정지는 null",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "lift" : {
+            "$ref" : "#/components/schemas/LiftHistoryResponse",
+            "description" : "해제 이력. 없으면 null"
+          },
+          "operatorId" : {
+            "description" : "판단 운영자 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reasonCode" : {
+            "description" : "신고 사유 코드",
+            "enum" : [
+              "FRAUD",
+              "NO_PAYMENT_NO_SHOW",
+              "PRICE_INFLATION",
+              "OFF_PLATFORM_DEAL",
+              "PROHIBITED_ITEM",
+              "SPAM_AD",
+              "ABUSIVE_LANGUAGE",
+              "SEXUAL_HARASSMENT",
+              "THREAT_STALKING",
+              "IMPERSONATION",
+              "INAPPROPRIATE_PROFILE",
+              "OTHER"
+            ],
+            "type" : "string"
+          },
+          "reportIds" : {
+            "description" : "근거 신고 ID 목록",
+            "example" : [
+              "00000000-0000-7000-8000-000000000001"
+            ],
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "startsAt" : {
+            "description" : "처분 시작 시각",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "type" : {
+            "description" : "처분 종류",
+            "enum" : [
+              "WARNING",
+              "SUSPENSION",
+              "PERMANENT_BAN"
+            ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DispositionResponse" : {
+        "properties" : {
+          "dispositionId" : {
+            "description" : "처분 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "endsAt" : {
+            "description" : "처분 종료 시각. 경고와 영구 정지는 null",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "startsAt" : {
+            "description" : "처분 시작 시각",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "type" : {
+            "description" : "처분 종류",
+            "enum" : [
+              "WARNING",
+              "SUSPENSION",
+              "PERMANENT_BAN"
+            ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ErrorResponse" : {
         "properties" : {
           "code" : {
@@ -343,6 +582,82 @@
         ],
         "type" : "object"
       },
+      "LiftHistoryResponse" : {
+        "properties" : {
+          "liftId" : {
+            "description" : "해제 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "liftedAt" : {
+            "description" : "해제 시각",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "operatorId" : {
+            "description" : "판단 운영자 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reason" : {
+            "description" : "처리 사유",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "LiftRequest" : {
+        "properties" : {
+          "idToken" : {
+            "description" : "재인증 ID Token",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "provider" : {
+            "description" : "재인증 소셜 제공자",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "reason" : {
+            "description" : "처리 사유",
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "idToken",
+          "provider",
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "LiftResponse" : {
+        "properties" : {
+          "dispositionId" : {
+            "description" : "처분 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "liftId" : {
+            "description" : "해제 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "liftedAt" : {
+            "description" : "해제 시각",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "LoginMethod" : {
         "properties" : {
           "email" : {
@@ -449,15 +764,6 @@
         },
         "type" : "object"
       },
-      "MemberId" : {
-        "properties" : {
-          "value" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
       "MockIdentityVerificationRequest" : {
         "properties" : {
           "outcome" : {
@@ -553,6 +859,100 @@
           "expiresAt",
           "nonce"
         ],
+        "type" : "object"
+      },
+      "PendingReportPageResponse" : {
+        "properties" : {
+          "hasNext" : {
+            "description" : "다음 페이지 존재 여부",
+            "type" : "boolean"
+          },
+          "items" : {
+            "description" : "처리 중 신고 목록",
+            "items" : {
+              "$ref" : "#/components/schemas/PendingReportResponse"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "description" : "현재 페이지. 0부터 시작",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "description" : "페이지 크기",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PendingReportResponse" : {
+        "properties" : {
+          "pendingCountForReportedMember" : {
+            "description" : "같은 피신고자의 처리 중 신고 수",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "reasonCode" : {
+            "description" : "신고 사유 코드",
+            "enum" : [
+              "FRAUD",
+              "NO_PAYMENT_NO_SHOW",
+              "PRICE_INFLATION",
+              "OFF_PLATFORM_DEAL",
+              "PROHIBITED_ITEM",
+              "SPAM_AD",
+              "ABUSIVE_LANGUAGE",
+              "SEXUAL_HARASSMENT",
+              "THREAT_STALKING",
+              "IMPERSONATION",
+              "INAPPROPRIATE_PROFILE",
+              "OTHER"
+            ],
+            "type" : "string"
+          },
+          "reportId" : {
+            "description" : "신고 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reportedAt" : {
+            "description" : "신고 접수 시각",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "reportedMemberId" : {
+            "description" : "피신고자 회원 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reporterId" : {
+            "description" : "신고자 회원 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "targetId" : {
+            "description" : "신고 대상 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "targetType" : {
+            "description" : "신고 대상 종류",
+            "enum" : [
+              "MEMBER",
+              "POST",
+              "GROUP_TRADE",
+              "CHAT_MESSAGE"
+            ],
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "PlaceRequest" : {
@@ -838,6 +1238,125 @@
         ],
         "type" : "object"
       },
+      "ReportDecisionResponse" : {
+        "properties" : {
+          "decidedAt" : {
+            "description" : "판단 시각",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "dispositionId" : {
+            "description" : "처분 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "operatorId" : {
+            "description" : "판단 운영자 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reason" : {
+            "description" : "처리 사유",
+            "type" : "string"
+          },
+          "result" : {
+            "description" : "판단 결과",
+            "enum" : [
+              "DISMISSED",
+              "UPHELD"
+            ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReportDetailResponse" : {
+        "properties" : {
+          "decision" : {
+            "$ref" : "#/components/schemas/ReportDecisionResponse",
+            "description" : "판단 정보. 처리 중이면 null"
+          },
+          "detail" : {
+            "description" : "상세 사유",
+            "type" : "string"
+          },
+          "evidenceSnapshot" : {
+            "description" : "저장된 신고 증거 문자열",
+            "type" : "string"
+          },
+          "reasonCode" : {
+            "description" : "신고 사유 코드",
+            "enum" : [
+              "FRAUD",
+              "NO_PAYMENT_NO_SHOW",
+              "PRICE_INFLATION",
+              "OFF_PLATFORM_DEAL",
+              "PROHIBITED_ITEM",
+              "SPAM_AD",
+              "ABUSIVE_LANGUAGE",
+              "SEXUAL_HARASSMENT",
+              "THREAT_STALKING",
+              "IMPERSONATION",
+              "INAPPROPRIATE_PROFILE",
+              "OTHER"
+            ],
+            "type" : "string"
+          },
+          "reportId" : {
+            "description" : "신고 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reportedAt" : {
+            "description" : "신고 접수 시각",
+            "example" : "2026-12-01T12:00:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "reportedMemberId" : {
+            "description" : "피신고자 회원 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reporterId" : {
+            "description" : "신고자 회원 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "판단 상태",
+            "enum" : [
+              "PENDING",
+              "DISMISSED",
+              "UPHELD"
+            ],
+            "type" : "string"
+          },
+          "targetId" : {
+            "description" : "신고 대상 ID",
+            "example" : "00000000-0000-7000-8000-000000000001",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "targetType" : {
+            "description" : "신고 대상 종류",
+            "enum" : [
+              "MEMBER",
+              "POST",
+              "GROUP_TRADE",
+              "CHAT_MESSAGE"
+            ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "SendMessageRequest" : {
         "properties" : {
           "clientMessageKey" : {
@@ -927,6 +1446,495 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/admin/dispositions" : {
+      "post" : {
+        "description" : "영구 정지는 provider, idToken으로 소셜 재인증을 한다. 앱은 먼저 POST /api/auth/nonce로 nonce를 받아 소셜 로그인을 다시 한다.",
+        "operationId" : "dispose",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DisposeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispositionResponse"
+                }
+              }
+            },
+            "description" : "처분 생성"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COMMON_INVALID_INPUT, SANCTION_INVALID_DURATION, SANCTION_INVALID_REPORT_IDS, SANCTION_INVALID_REASON, SANCTION_REAUTHENTICATION_REQUIRED, SANCTION_REPORT_TARGET_MISMATCH, AUTH_UNSUPPORTED_PROVIDER"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_UNAUTHORIZED"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_OPERATOR_REQUIRED, AUTH_REAUTHENTICATION_FAILED, SANCTION_OPERATOR_CONFLICT_OF_INTEREST"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "REPORT_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "REPORT_ALREADY_DECIDED"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_PROVIDER_UNAVAILABLE"
+          }
+        },
+        "summary" : "회원에게 처분을 내린다",
+        "tags" : [
+          "제재 관리"
+        ]
+      }
+    },
+    "/api/admin/dispositions/{dispositionId}/lift" : {
+      "post" : {
+        "description" : "provider, idToken으로 소셜 재인증을 한다. 앱은 먼저 POST /api/auth/nonce로 nonce를 받아 소셜 로그인을 다시 한다.",
+        "operationId" : "lift",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "dispositionId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LiftRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LiftResponse"
+                }
+              }
+            },
+            "description" : "해제 생성"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COMMON_INVALID_INPUT, SANCTION_INVALID_REASON, SANCTION_REAUTHENTICATION_REQUIRED, AUTH_UNSUPPORTED_PROVIDER"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_UNAUTHORIZED"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_OPERATOR_REQUIRED, AUTH_REAUTHENTICATION_FAILED, SANCTION_OPERATOR_CONFLICT_OF_INTEREST"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SANCTION_DISPOSITION_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SANCTION_ALREADY_LIFTED, SANCTION_NOT_LIFTABLE"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_PROVIDER_UNAVAILABLE"
+          }
+        },
+        "summary" : "처분을 해제한다",
+        "tags" : [
+          "제재 관리"
+        ]
+      }
+    },
+    "/api/admin/members/{memberId}/dispositions" : {
+      "get" : {
+        "operationId" : "history",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "memberId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DispositionHistoryResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "처분 이력"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COMMON_INVALID_INPUT"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_UNAUTHORIZED"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_OPERATOR_REQUIRED"
+          }
+        },
+        "summary" : "회원의 처분 이력을 조회한다",
+        "tags" : [
+          "제재 관리"
+        ]
+      }
+    },
+    "/api/admin/reports" : {
+      "get" : {
+        "operationId" : "pending",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "format" : "int32",
+              "minimum" : 0,
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "size",
+            "required" : false,
+            "schema" : {
+              "default" : 20,
+              "format" : "int32",
+              "maximum" : 100,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PendingReportPageResponse"
+                }
+              }
+            },
+            "description" : "처리 중 신고 목록"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COMMON_INVALID_INPUT"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_UNAUTHORIZED"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_OPERATOR_REQUIRED"
+          }
+        },
+        "summary" : "처리 중인 신고 목록을 조회한다",
+        "tags" : [
+          "신고 관리"
+        ]
+      }
+    },
+    "/api/admin/reports/dismissals" : {
+      "post" : {
+        "operationId" : "dismiss",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DismissReportsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DismissReportsResponse"
+                }
+              }
+            },
+            "description" : "신고 기각"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COMMON_INVALID_INPUT, REPORT_INVALID_REPORT_IDS, REPORT_INVALID_REASON"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_UNAUTHORIZED"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_OPERATOR_REQUIRED, REPORT_OPERATOR_CONFLICT_OF_INTEREST"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "REPORT_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "REPORT_ALREADY_DECIDED"
+          }
+        },
+        "summary" : "신고를 일괄 기각한다",
+        "tags" : [
+          "신고 관리"
+        ]
+      }
+    },
+    "/api/admin/reports/{reportId}" : {
+      "get" : {
+        "operationId" : "detail",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "reportId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportDetailResponse"
+                }
+              }
+            },
+            "description" : "신고 상세"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COMMON_INVALID_INPUT"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_UNAUTHORIZED"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "AUTH_OPERATOR_REQUIRED"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "REPORT_NOT_FOUND"
+          }
+        },
+        "summary" : "신고 상세를 조회한다",
+        "tags" : [
+          "신고 관리"
+        ]
+      }
+    },
     "/api/auth/identity-verification" : {
       "post" : {
         "description" : "가입 대기 토큰과 연결된 본인인증 결과로 가입하거나 기존 계정에 로그인 방식을 연결한다. newMember가 true이면 프로필 입력 화면으로 이동한다.",
@@ -1742,16 +2750,6 @@
       "get" : {
         "description" : "가입 직후 닉네임 입력 전이면 completed=false이고 nickname은 생략됩니다. nicknameChangeableAt은 지금 닉네임을 바꿀 수 없을 때만 포함됩니다.",
         "operationId" : "getMyProfile",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "memberId",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/MemberId"
-            }
-          }
-        ],
         "responses" : {
           "200" : {
             "content" : {
@@ -1792,16 +2790,6 @@
       "put" : {
         "description" : "닉네임은 필수이며 30일에 한 번만 바꿀 수 있습니다. 처음 입력은 변경 횟수에 포함하지 않습니다. PUT 요청이므로 bio를 생략하면 기존 한줄소개가 지워집니다.",
         "operationId" : "updateMyProfile",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "memberId",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/MemberId"
-            }
-          }
-        ],
         "requestBody" : {
           "content" : {
             "application/json" : {
