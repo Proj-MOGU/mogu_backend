@@ -449,15 +449,6 @@
         },
         "type" : "object"
       },
-      "MemberId" : {
-        "properties" : {
-          "value" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
       "MockIdentityVerificationRequest" : {
         "properties" : {
           "outcome" : {
@@ -1742,16 +1733,6 @@
       "get" : {
         "description" : "가입 직후 닉네임 입력 전이면 completed=false이고 nickname은 생략됩니다. nicknameChangeableAt은 지금 닉네임을 바꿀 수 없을 때만 포함됩니다.",
         "operationId" : "getMyProfile",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "memberId",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/MemberId"
-            }
-          }
-        ],
         "responses" : {
           "200" : {
             "content" : {
@@ -1792,16 +1773,6 @@
       "put" : {
         "description" : "닉네임은 필수이며 30일에 한 번만 바꿀 수 있습니다. 처음 입력은 변경 횟수에 포함하지 않습니다. PUT 요청이므로 bio를 생략하면 기존 한줄소개가 지워집니다.",
         "operationId" : "updateMyProfile",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "memberId",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/MemberId"
-            }
-          }
-        ],
         "requestBody" : {
           "content" : {
             "application/json" : {
