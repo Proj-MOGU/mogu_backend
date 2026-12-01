@@ -7,7 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +55,10 @@ class OpenApiSpecTest {
         // then
         assertThat(second).isEqualTo(first);
         JsonNode spec = json.readTree(first);
+        List<String> missingSuccessResponses = operationsWithoutSuccessResponse(spec);
+        assertThat(missingSuccessResponses)
+                .as(missingSuccessResponseMessage(missingSuccessResponses))
+                .isEmpty();
         assertThat(spec.path("paths").propertyNames())
                 .allSatisfy(path -> assertThat(path).startsWith("/api/"));
         for (String path : List.of("nonce", "login/{provider}", "refresh", "logout")) {
@@ -90,6 +96,31 @@ class OpenApiSpecTest {
         Files.createDirectories(target.getParent());
         Files.write(target, first);
         assertThat(Files.readAllBytes(target)).isEqualTo(second);
+    }
+
+    static String missingSuccessResponseMessage(List<String> missing) {
+        return ("성공 응답(2xx)이 없는 엔드포인트: %s. 컨트롤러 클래스에 @ApiResponse를 붙이면 springdoc이 기본 200 응답을 만들지 않는다. "
+                        + "메서드에 @ApiResponse(responseCode = \"200\" 등)로 성공 응답을 명시한다. 참고: 트러블슈팅 TS-0005")
+                .formatted(missing);
+    }
+
+    static List<String> operationsWithoutSuccessResponse(JsonNode spec) {
+        List<String> missing = new ArrayList<>();
+        JsonNode paths = spec.path("paths");
+        for (String path : paths.propertyNames().stream().sorted().toList()) {
+            for (String method : List.of("delete", "get", "head", "options", "patch", "post", "put", "trace")) {
+                JsonNode operation = paths.path(path).path(method);
+                if (operation.isMissingNode()) {
+                    continue;
+                }
+                boolean hasSuccessResponse = operation.path("responses").propertyNames().stream()
+                        .anyMatch(code -> code.matches("2[0-9]{2}|2XX"));
+                if (!hasSuccessResponse) {
+                    missing.add(method.toUpperCase(Locale.ROOT) + " " + path);
+                }
+            }
+        }
+        return missing;
     }
 
     private byte[] generateSpec() throws Exception {
