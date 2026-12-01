@@ -1,5 +1,6 @@
 package com.mogu.auth.infrastructure;
 
+import com.mogu.auth.application.OperatorAuthorizer;
 import com.mogu.auth.application.RateLimiter;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
@@ -21,17 +22,20 @@ import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * DB 없는 슬라이스에서는 RateLimiter 빈이 없으면 횟수 제한 필터를 등록하지 않는다.
- * DataSource 빈이 있는 환경에서는 RateLimiter 누락으로 제한이 조용히 꺼지지 않도록 기동에 실패한다.
+ * DB 없는 슬라이스에서는 RateLimiter와 OperatorAuthorizer 빈이 있을 때만 각각의 필터를 등록한다.
+ * DataSource 빈이 있는 환경에서는 필수 인증 서비스 누락으로 보호가 조용히 꺼지지 않도록 기동에 실패한다.
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
     private final ObjectProvider<RateLimiter> limiter;
     private final JsonMapper mapper;
+    private final ObjectProvider<OperatorAuthorizer> authorizer;
 
-    public SecurityConfig(ObjectProvider<RateLimiter> limiter, JsonMapper mapper) {
+    public SecurityConfig(
+            ObjectProvider<RateLimiter> limiter, JsonMapper mapper, ObjectProvider<OperatorAuthorizer> authorizer) {
         this.limiter = limiter;
         this.mapper = mapper;
+        this.authorizer = authorizer;
     }
 
     @Bean
@@ -42,6 +46,16 @@ public class SecurityConfig {
                         "DataSource bean exists but RateLimiter bean is missing; authentication rate limiting"
                                 + " must be configured");
             }
+        };
+    }
+
+    @Bean
+    SmartInitializingSingleton requireOperatorAuthorizerWithDataSource(ObjectProvider<DataSource> dataSources) {
+        return () -> {
+            if (dataSources.stream().findAny().isPresent() && authorizer.getIfAvailable() == null)
+                throw new IllegalStateException(
+                        "DataSource bean exists but OperatorAuthorizer bean is missing; operator authorization must be"
+                                + " configured");
         };
     }
 
@@ -97,6 +111,8 @@ public class SecurityConfig {
             http.addFilterAfter(
                     new WithdrawalRateLimitFilter(rateLimiter, mapper), BearerTokenAuthenticationFilter.class);
         });
+        authorizer.ifAvailable(service -> http.addFilterAfter(
+                new OperatorAuthorizationFilter(service, mapper), BearerTokenAuthenticationFilter.class));
         return common(http, entryPoint)
                 .authorizeHttpRequests(a -> {
                     if (environment.acceptsProfiles(Profiles.of("local", "dev"))) {

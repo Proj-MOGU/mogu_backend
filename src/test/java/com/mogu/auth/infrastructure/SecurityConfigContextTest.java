@@ -3,6 +3,7 @@ package com.mogu.auth.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.mogu.auth.application.OperatorAuthorizer;
 import com.mogu.auth.application.RateLimiter;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayName;
@@ -60,7 +61,8 @@ class SecurityConfigContextTest {
     void startsWithDataSourceAndRateLimiter() {
         // given
         var contextRunner = runner.withBean(DataSource.class, () -> mock(DataSource.class))
-                .withBean(RateLimiter.class, () -> mock(RateLimiter.class));
+                .withBean(RateLimiter.class, () -> mock(RateLimiter.class))
+                .withBean(OperatorAuthorizer.class, () -> mock(OperatorAuthorizer.class));
         // when / then
         contextRunner.run(context -> {
             assertThat(context).hasNotFailed();
@@ -72,6 +74,13 @@ class SecurityConfigContextTest {
                     .isGreaterThan(types.indexOf(
                             org.springframework.security.oauth2.server.resource.web.authentication
                                     .BearerTokenAuthenticationFilter.class));
+            assertThat(types.indexOf(OperatorAuthorizationFilter.class))
+                    .isGreaterThan(types.indexOf(
+                            org.springframework.security.oauth2.server.resource.web.authentication
+                                    .BearerTokenAuthenticationFilter.class));
+            assertThat(context.getBean("registrationSecurityFilterChain", SecurityFilterChain.class)
+                            .getFilters())
+                    .noneMatch(OperatorAuthorizationFilter.class::isInstance);
             assertThat(general)
                     .filteredOn(WithdrawalRateLimitFilter.class::isInstance)
                     .hasSize(1);
@@ -83,6 +92,19 @@ class SecurityConfigContextTest {
                         .filteredOn(AuthRateLimitFilter.class::isInstance)
                         .hasSize(1);
             }
+        });
+    }
+
+    @Test
+    @DisplayName("DB가 있는데 운영 권한 확인 빈이 없으면 기동하지 않는다")
+    void failsWithoutOperatorAuthorizer() {
+        // given
+        var configured = runner.withBean(DataSource.class, () -> mock(DataSource.class))
+                .withBean(RateLimiter.class, () -> mock(RateLimiter.class));
+        // when / then
+        configured.run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasMessageContaining("OperatorAuthorizer bean is missing");
         });
     }
 

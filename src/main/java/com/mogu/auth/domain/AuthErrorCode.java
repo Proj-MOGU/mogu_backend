@@ -4,6 +4,7 @@ import com.mogu.common.error.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 public enum AuthErrorCode implements ErrorCode {
+    OPERATOR_REQUIRED("AUTH_OPERATOR_REQUIRED", HttpStatus.FORBIDDEN, "운영 권한이 없습니다."),
     RETRY_LATER("AUTH_RETRY_LATER", HttpStatus.SERVICE_UNAVAILABLE, "잠시 후 다시 시도해 주세요."),
     TOO_MANY_REQUESTS("AUTH_TOO_MANY_REQUESTS", HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
     INVALID_IDENTITY_VERIFICATION("AUTH_INVALID_IDENTITY_VERIFICATION", HttpStatus.BAD_REQUEST, "본인인증 정보를 확인할 수 없습니다."),
