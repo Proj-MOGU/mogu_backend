@@ -1,18 +1,20 @@
 package com.mogu.chat.domain;
 
+import com.mogu.common.groupbuy.GroupId;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 public final class ChatRoom {
     private final UUID id;
-    private final UUID groupId;
+    private final GroupId groupId;
     private ChatRoomStatus status;
     private long lastSeq;
     private final Instant createdAt;
     private Instant closedAt;
 
-    private ChatRoom(UUID id, UUID groupId, ChatRoomStatus status, long lastSeq, Instant createdAt, Instant closedAt) {
+    private ChatRoom(
+            UUID id, GroupId groupId, ChatRoomStatus status, long lastSeq, Instant createdAt, Instant closedAt) {
         this.id = id;
         this.groupId = groupId;
         this.status = status;
@@ -21,13 +23,13 @@ public final class ChatRoom {
         this.closedAt = closedAt;
     }
 
-    public static ChatRoom open(UUID groupId, Instant now) {
+    public static ChatRoom open(GroupId groupId, Instant now) {
         return new ChatRoom(
                 UUID.randomUUID(), groupId, ChatRoomStatus.OPEN, 0, now.truncatedTo(ChronoUnit.MICROS), null);
     }
 
     public static ChatRoom reconstitute(
-            UUID id, UUID groupId, ChatRoomStatus status, long lastSeq, Instant createdAt, Instant closedAt) {
+            UUID id, GroupId groupId, ChatRoomStatus status, long lastSeq, Instant createdAt, Instant closedAt) {
         return new ChatRoom(id, groupId, status, lastSeq, createdAt, closedAt);
     }
 
@@ -52,7 +54,7 @@ public final class ChatRoom {
         return id;
     }
 
-    public UUID groupId() {
+    public GroupId groupId() {
         return groupId;
     }
 

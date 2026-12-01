@@ -1,6 +1,7 @@
 package com.mogu.chat.domain;
 
 import com.mogu.common.auth.MemberId;
+import com.mogu.common.groupbuy.GroupId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,7 +13,7 @@ public interface ChatRepository {
 
     Optional<ChatRoom> findLockedRoom(UUID roomId);
 
-    Optional<ChatRoom> findLockedRoomByGroupId(UUID groupId);
+    Optional<ChatRoom> findLockedRoomByGroupId(GroupId groupId);
 
     void updateRoom(ChatRoom room);
 

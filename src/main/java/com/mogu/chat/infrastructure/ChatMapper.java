@@ -4,17 +4,23 @@ import com.mogu.chat.domain.ChatMessage;
 import com.mogu.chat.domain.ChatRoom;
 import com.mogu.chat.domain.ChatRoomMember;
 import com.mogu.common.auth.MemberId;
+import com.mogu.common.groupbuy.GroupId;
 
 final class ChatMapper {
     ChatRoom toDomain(ChatRoomJpaEntity entity) {
         return ChatRoom.reconstitute(
-                entity.id, entity.groupId, entity.status, entity.lastSeq, entity.createdAt, entity.closedAt);
+                entity.id,
+                new GroupId(entity.groupId),
+                entity.status,
+                entity.lastSeq,
+                entity.createdAt,
+                entity.closedAt);
     }
 
     ChatRoomJpaEntity toJpaEntity(ChatRoom room) {
         var entity = new ChatRoomJpaEntity();
         entity.id = room.id();
-        entity.groupId = room.groupId();
+        entity.groupId = room.groupId().value();
         entity.createdAt = room.createdAt();
         update(room, entity);
         return entity;

@@ -17,6 +17,6 @@ public record ChatRoomResponse(
         @Schema(description = "방에 저장된 마지막 메시지 순서 번호", example = "10")
         long lastSeq) {
     public static ChatRoomResponse from(ChatRoom room) {
-        return new ChatRoomResponse(room.id(), room.groupId(), room.status(), room.lastSeq());
+        return new ChatRoomResponse(room.id(), room.groupId().value(), room.status(), room.lastSeq());
     }
 }

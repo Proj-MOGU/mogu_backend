@@ -8,6 +8,7 @@ import com.mogu.chat.domain.ChatRoom;
 import com.mogu.chat.domain.ChatRoomMember;
 import com.mogu.chat.domain.ChatRoomStatus;
 import com.mogu.common.auth.MemberId;
+import com.mogu.common.groupbuy.GroupId;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -40,7 +41,7 @@ class ChatMapperTest {
         var actual = mapper.toDomain(entity);
         // then
         assertThat(actual.id()).isEqualTo(ID);
-        assertThat(actual.groupId()).isEqualTo(GROUP);
+        assertThat(actual.groupId()).isEqualTo(new GroupId(GROUP));
         assertThat(actual.status()).isEqualTo(ended ? ChatRoomStatus.CLOSED : ChatRoomStatus.OPEN);
         assertThat(actual.lastSeq()).isEqualTo(19L);
         assertThat(actual.createdAt()).isEqualTo(CREATED);
@@ -53,7 +54,12 @@ class ChatMapperTest {
     void mapsRoomToJpaEntity(boolean ended) {
         // given
         var domain = ChatRoom.reconstitute(
-                ID, GROUP, ended ? ChatRoomStatus.CLOSED : ChatRoomStatus.OPEN, 19, CREATED, ended ? ENDED : null);
+                ID,
+                new GroupId(GROUP),
+                ended ? ChatRoomStatus.CLOSED : ChatRoomStatus.OPEN,
+                19,
+                CREATED,
+                ended ? ENDED : null);
         // when
         var actual = mapper.toJpaEntity(domain);
         // then

@@ -12,6 +12,7 @@ import com.mogu.chat.domain.ChatRepository;
 import com.mogu.common.auth.MemberId;
 import com.mogu.common.auth.WithLoginMember;
 import com.mogu.common.error.BusinessException;
+import com.mogu.common.groupbuy.GroupId;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -87,9 +88,9 @@ class ChatIntegrationTest {
     @BeforeEach
     void setUp() {
         groupId = UUID.randomUUID();
-        rooms.openRoom(groupId);
+        rooms.openRoom(new GroupId(groupId));
         roomId = roomIdFor(groupId);
-        rooms.addMember(groupId, OWNER);
+        rooms.addMember(new GroupId(groupId), OWNER);
     }
 
     @Test
@@ -148,7 +149,7 @@ class ChatIntegrationTest {
     void sameKeyFromDifferentMembersCreatesSeparateMessages() {
         // given
         var other = new MemberId(UUID.randomUUID());
-        rooms.addMember(groupId, other);
+        rooms.addMember(new GroupId(groupId), other);
         UUID key = UUID.randomUUID();
         // when
         var first = send(OWNER, key, "owner");
@@ -165,7 +166,7 @@ class ChatIntegrationTest {
     void nonMemberCannotSendOrRead() throws Exception {
         // given
         UUID anotherGroup = UUID.randomUUID();
-        rooms.openRoom(anotherGroup);
+        rooms.openRoom(new GroupId(anotherGroup));
         UUID anotherRoom = roomIdFor(anotherGroup);
         // when / then
         assertForbidden(anotherRoom);
@@ -177,7 +178,7 @@ class ChatIntegrationTest {
         // given
         UUID key = UUID.randomUUID();
         send(OWNER, key, "before leaving");
-        rooms.removeMember(groupId, OWNER);
+        rooms.removeMember(new GroupId(groupId), OWNER);
         // when / then
         assertForbidden(roomId);
         postMessage(key, "retry")
@@ -190,11 +191,11 @@ class ChatIntegrationTest {
     void rejoinedMemberSeesOnlyNewInterval() throws Exception {
         // given
         var other = new MemberId(UUID.randomUUID());
-        rooms.addMember(groupId, other);
+        rooms.addMember(new GroupId(groupId), other);
         send(OWNER, UUID.randomUUID(), "old");
-        rooms.removeMember(groupId, OWNER);
+        rooms.removeMember(new GroupId(groupId), OWNER);
         send(other, UUID.randomUUID(), "while away");
-        rooms.addMember(groupId, OWNER);
+        rooms.addMember(new GroupId(groupId), OWNER);
         send(other, UUID.randomUUID(), "after rejoining");
         // when / then
         assertVisibleSequences(3L);
@@ -219,11 +220,11 @@ class ChatIntegrationTest {
         // given
         UUID freshGroup = UUID.randomUUID();
         var other = new MemberId(UUID.randomUUID());
-        rooms.openRoom(freshGroup);
+        rooms.openRoom(new GroupId(freshGroup));
         UUID freshRoom = roomIdFor(freshGroup);
-        rooms.addMember(freshGroup, other);
+        rooms.addMember(new GroupId(freshGroup), other);
         messages.send(freshRoom, other, UUID.randomUUID(), "earlier");
-        rooms.addMember(freshGroup, OWNER);
+        rooms.addMember(new GroupId(freshGroup), OWNER);
         messages.send(freshRoom, other, UUID.randomUUID(), "visible");
         roomId = freshRoom;
         // when / then
@@ -236,10 +237,10 @@ class ChatIntegrationTest {
         // given
         UUID key = UUID.randomUUID();
         JsonNode saved = body(postMessage(key, "saved").andExpect(status().isCreated()));
-        rooms.closeRoom(groupId);
+        rooms.closeRoom(new GroupId(groupId));
         var other = new MemberId(UUID.randomUUID());
         // when
-        rooms.addMember(groupId, other);
+        rooms.addMember(new GroupId(groupId), other);
         // then
         postMessage(UUID.randomUUID(), "new")
                 .andExpect(status().isConflict())
@@ -394,33 +395,33 @@ class ChatIntegrationTest {
         UUID freshGroup = UUID.randomUUID();
         UUID absentGroup = UUID.randomUUID();
         // when
-        rooms.closeRoom(absentGroup);
-        rooms.addMember(absentGroup, OWNER);
-        rooms.removeMember(absentGroup, OWNER);
-        rooms.closeRoom(absentGroup);
-        rooms.addMember(absentGroup, OWNER);
-        rooms.removeMember(absentGroup, OWNER);
-        rooms.openRoom(freshGroup);
+        rooms.closeRoom(new GroupId(absentGroup));
+        rooms.addMember(new GroupId(absentGroup), OWNER);
+        rooms.removeMember(new GroupId(absentGroup), OWNER);
+        rooms.closeRoom(new GroupId(absentGroup));
+        rooms.addMember(new GroupId(absentGroup), OWNER);
+        rooms.removeMember(new GroupId(absentGroup), OWNER);
+        rooms.openRoom(new GroupId(freshGroup));
         UUID freshRoom = roomIdFor(freshGroup);
         var opened = jdbc.queryForMap("select * from chat_room where id = ?", freshRoom);
-        rooms.openRoom(freshGroup);
+        rooms.openRoom(new GroupId(freshGroup));
         // then
         assertThat(jdbc.queryForMap("select * from chat_room where id = ?", freshRoom))
                 .isEqualTo(opened);
-        rooms.addMember(freshGroup, OWNER);
+        rooms.addMember(new GroupId(freshGroup), OWNER);
         var joined = jdbc.queryForMap("select * from chat_room_member where room_id = ?", freshRoom);
-        rooms.addMember(freshGroup, OWNER);
+        rooms.addMember(new GroupId(freshGroup), OWNER);
         assertThat(jdbc.queryForMap("select * from chat_room_member where room_id = ?", freshRoom))
                 .isEqualTo(joined);
-        rooms.removeMember(freshGroup, OWNER);
+        rooms.removeMember(new GroupId(freshGroup), OWNER);
         var left = jdbc.queryForMap("select * from chat_room_member where room_id = ?", freshRoom);
-        rooms.removeMember(freshGroup, OWNER);
+        rooms.removeMember(new GroupId(freshGroup), OWNER);
         assertThat(jdbc.queryForMap("select * from chat_room_member where room_id = ?", freshRoom))
                 .isEqualTo(left);
-        rooms.closeRoom(freshGroup);
+        rooms.closeRoom(new GroupId(freshGroup));
         var closed = jdbc.queryForMap("select * from chat_room where id = ?", freshRoom);
-        rooms.closeRoom(freshGroup);
-        rooms.openRoom(freshGroup);
+        rooms.closeRoom(new GroupId(freshGroup));
+        rooms.openRoom(new GroupId(freshGroup));
         assertThat(jdbc.queryForMap("select * from chat_room where id = ?", freshRoom))
                 .isEqualTo(closed);
         assertThat(jdbc.queryForObject("select count(*) from chat_room where group_id = ?", Long.class, absentGroup))
@@ -434,18 +435,18 @@ class ChatIntegrationTest {
         UUID freshGroup = UUID.randomUUID();
         // when
         transaction.executeWithoutResult(status -> {
-            rooms.openRoom(freshGroup);
-            rooms.openRoom(freshGroup);
-            rooms.addMember(freshGroup, OWNER);
-            rooms.addMember(freshGroup, OWNER);
+            rooms.openRoom(new GroupId(freshGroup));
+            rooms.openRoom(new GroupId(freshGroup));
+            rooms.addMember(new GroupId(freshGroup), OWNER);
+            rooms.addMember(new GroupId(freshGroup), OWNER);
             UUID freshRoom = roomIdFor(freshGroup);
             messages.send(freshRoom, OWNER, UUID.randomUUID(), "first");
             messages.send(freshRoom, OWNER, UUID.randomUUID(), "second");
-            rooms.removeMember(freshGroup, OWNER);
-            rooms.removeMember(freshGroup, OWNER);
-            rooms.addMember(freshGroup, OWNER);
-            rooms.closeRoom(freshGroup);
-            rooms.closeRoom(freshGroup);
+            rooms.removeMember(new GroupId(freshGroup), OWNER);
+            rooms.removeMember(new GroupId(freshGroup), OWNER);
+            rooms.addMember(new GroupId(freshGroup), OWNER);
+            rooms.closeRoom(new GroupId(freshGroup));
+            rooms.closeRoom(new GroupId(freshGroup));
         });
         // then
         UUID freshRoom = roomIdFor(freshGroup);
@@ -469,11 +470,11 @@ class ChatIntegrationTest {
         // given
         UUID leftGroup = UUID.randomUUID();
         UUID unjoinedGroup = UUID.randomUUID();
-        rooms.openRoom(leftGroup);
-        rooms.addMember(leftGroup, OWNER);
-        rooms.removeMember(leftGroup, OWNER);
-        rooms.openRoom(unjoinedGroup);
-        rooms.closeRoom(groupId);
+        rooms.openRoom(new GroupId(leftGroup));
+        rooms.addMember(new GroupId(leftGroup), OWNER);
+        rooms.removeMember(new GroupId(leftGroup), OWNER);
+        rooms.openRoom(new GroupId(unjoinedGroup));
+        rooms.closeRoom(new GroupId(groupId));
         // when
         JsonNode response = body(mvc.perform(get("/api/chat/rooms")).andExpect(status().isOk()));
         // then
@@ -502,7 +503,7 @@ class ChatIntegrationTest {
             assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
                         assertThat(repository.findRoom(roomId).orElseThrow().isOpen())
                                 .isTrue();
-                        await(executor.submit(() -> rooms.closeRoom(groupId)));
+                        await(executor.submit(() -> rooms.closeRoom(new GroupId(groupId))));
                         send(OWNER, UUID.randomUUID(), "must fail");
                     }))
                     .isInstanceOfSatisfying(
@@ -539,11 +540,11 @@ class ChatIntegrationTest {
         UUID freshGroup = UUID.randomUUID();
         // when
         concurrently(10, i -> () -> {
-            rooms.openRoom(freshGroup);
+            rooms.openRoom(new GroupId(freshGroup));
             return true;
         });
         concurrently(10, i -> () -> {
-            rooms.addMember(freshGroup, OWNER);
+            rooms.addMember(new GroupId(freshGroup), OWNER);
             return true;
         });
         // then
@@ -578,8 +579,8 @@ class ChatIntegrationTest {
     void persistedTimestampsHaveMicrosecondPrecision() {
         // given / when
         var saved = send(OWNER, UUID.randomUUID(), "timestamp").message();
-        rooms.removeMember(groupId, OWNER);
-        rooms.closeRoom(groupId);
+        rooms.removeMember(new GroupId(groupId), OWNER);
+        rooms.closeRoom(new GroupId(groupId));
         // then
         assertThat(saved.sentAt()).isEqualTo(saved.sentAt().truncatedTo(ChronoUnit.MICROS));
         Instant persisted = jdbc.queryForObject(

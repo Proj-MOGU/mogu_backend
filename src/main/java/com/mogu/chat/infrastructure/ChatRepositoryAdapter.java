@@ -5,6 +5,7 @@ import com.mogu.chat.domain.ChatRepository;
 import com.mogu.chat.domain.ChatRoom;
 import com.mogu.chat.domain.ChatRoomMember;
 import com.mogu.common.auth.MemberId;
+import com.mogu.common.groupbuy.GroupId;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.util.ArrayList;
@@ -34,7 +35,7 @@ public class ChatRepositoryAdapter implements ChatRepository {
                     on conflict (group_id) do nothing
                     """)
                 .setParameter("id", room.id())
-                .setParameter("groupId", room.groupId())
+                .setParameter("groupId", room.groupId().value())
                 .setParameter("status", room.status().name())
                 .setParameter("lastSeq", room.lastSeq())
                 .setParameter("createdAt", room.createdAt())
@@ -54,9 +55,9 @@ public class ChatRepositoryAdapter implements ChatRepository {
     }
 
     @Override
-    public Optional<ChatRoom> findLockedRoomByGroupId(UUID groupId) {
+    public Optional<ChatRoom> findLockedRoomByGroupId(GroupId groupId) {
         entityManager.flush();
-        return rooms.findLockedByGroupId(groupId).map(this::refreshLockedRoom);
+        return rooms.findLockedByGroupId(groupId.value()).map(this::refreshLockedRoom);
     }
 
     private ChatRoom refreshLockedRoom(ChatRoomJpaEntity entity) {

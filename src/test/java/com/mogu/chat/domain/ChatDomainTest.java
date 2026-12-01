@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.mogu.common.auth.MemberId;
+import com.mogu.common.groupbuy.GroupId;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -17,7 +18,7 @@ class ChatDomainTest {
     @DisplayName("방 생성과 종료는 나노초를 버리고 종료를 반복해도 시각을 유지한다")
     void roomTimestampsAreTruncatedAndCloseIsIdempotent() {
         // given
-        var groupId = UUID.randomUUID();
+        var groupId = new GroupId(UUID.randomUUID());
         var room = ChatRoom.open(groupId, NANOS);
         // when
         room.close(NANOS);
@@ -36,7 +37,7 @@ class ChatDomainTest {
     @DisplayName("참여 경계는 방의 마지막 순서이며 참여와 제외 시각은 마이크로초로 자른다")
     void membershipCapturesSequenceAndTruncatesTimestamps() {
         // given
-        var room = ChatRoom.open(UUID.randomUUID(), NANOS);
+        var room = ChatRoom.open(new GroupId(UUID.randomUUID()), NANOS);
         assertThat(room.isOpen()).isTrue();
         assertThat(room.closedAt()).isNull();
         room.nextSeq();
