@@ -32,6 +32,12 @@ logging:
     level: "%5p [%X{traceId:-}]"
 
 mogu:
+  payment:
+    toss:
+      base-url: https://api.tosspayments.com
+      secret-key: ${TOSS_SECRET_KEY:}
+      connect-timeout: 5s
+      read-timeout: 30s
   member:
     nickname-hold-period: P30D
   auth:
