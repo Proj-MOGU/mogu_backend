@@ -9,6 +9,7 @@ import java.util.Optional;
 
 public class MemberProfile {
     private static final Duration NICKNAME_CHANGE_INTERVAL = Duration.ofDays(30);
+    private ProfileImageKey profileImageKey;
     private Nickname nickname;
     private Bio bio = Bio.of(null);
     private Instant nicknameChangedAt;
@@ -36,12 +37,47 @@ public class MemberProfile {
             Bio bio,
             Instant nicknameChangedAt,
             Instant updatedAt) {
+        return reconstitute(memberId, registeredAt, nickname, bio, nicknameChangedAt, updatedAt, null);
+    }
+
+    public static MemberProfile reconstitute(
+            MemberId memberId,
+            Instant registeredAt,
+            Nickname nickname,
+            Bio bio,
+            Instant nicknameChangedAt,
+            Instant updatedAt,
+            ProfileImageKey profileImageKey) {
         MemberProfile profile = new MemberProfile(memberId, registeredAt);
+        profile.profileImageKey = profileImageKey;
         profile.nickname = nickname;
         profile.bio = Objects.requireNonNull(bio);
         profile.nicknameChangedAt = nicknameChangedAt;
         profile.updatedAt = updatedAt;
         return profile;
+    }
+
+    public ProfileImageKey profileImageKey() {
+        return profileImageKey;
+    }
+
+    public Optional<ProfileImageKey> changeProfileImage(ProfileImageKey key, Instant now) {
+        Objects.requireNonNull(key);
+        Objects.requireNonNull(now);
+        if (key.equals(profileImageKey)) return Optional.empty();
+        ProfileImageKey previous = profileImageKey;
+        profileImageKey = key;
+        updatedAt = now;
+        return Optional.ofNullable(previous);
+    }
+
+    public Optional<ProfileImageKey> removeProfileImage(Instant now) {
+        Objects.requireNonNull(now);
+        if (profileImageKey == null) return Optional.empty();
+        ProfileImageKey previous = profileImageKey;
+        profileImageKey = null;
+        updatedAt = now;
+        return Optional.of(previous);
     }
 
     public void updateProfile(Nickname nickname, Bio bio, Instant now) {

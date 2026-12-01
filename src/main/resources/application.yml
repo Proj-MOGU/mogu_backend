@@ -38,8 +38,22 @@ mogu:
       secret-key: ${TOSS_SECRET_KEY:}
       connect-timeout: 5s
       read-timeout: 30s
+  storage:
+    endpoint: ${MOGU_STORAGE_ENDPOINT:http://localhost:9000}
+    region: ${MOGU_STORAGE_REGION:us-east-1}
+    bucket: ${MOGU_STORAGE_BUCKET:mogu}
+    access-key: ${MOGU_STORAGE_ACCESS_KEY:mogu-local}
+    secret-key: ${MOGU_STORAGE_SECRET_KEY:mogu-local-secret}
   member:
     nickname-hold-period: P30D
+    profile-image:
+      max-size: 5MB
+      upload-url-ttl: 10m
+      view-url-ttl: 10m
+      unconfirmed-retention: 1h
+      cleanup-interval: 1m
+      cleanup-batch-size: 50
+      cleanup-enabled: true
   auth:
     rate-limit:
       query-timeout: 200ms

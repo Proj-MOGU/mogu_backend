@@ -2,16 +2,19 @@ package com.mogu.member.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
 import com.mogu.member.application.MemberProfileService;
 import com.mogu.member.application.MemberProperties;
+import com.mogu.member.application.ProfileImageStorage;
 import com.mogu.member.application.UpdateMyProfileCommand;
 import com.mogu.member.domain.Bio;
 import com.mogu.member.domain.MemberErrorCode;
 import com.mogu.member.domain.MemberProfile;
 import com.mogu.member.domain.Nickname;
+import com.mogu.member.domain.ProfileImageCleanupRepository;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
@@ -38,7 +41,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @ActiveProfiles("test")
-@SpringBootTest
+@SpringBootTest(properties = "mogu.member.profile-image.cleanup-enabled=false")
 @Testcontainers(disabledWithoutDocker = true)
 class MemberProfileRepositoryAdapterTest {
     @Container
@@ -193,8 +196,12 @@ class MemberProfileRepositoryAdapterTest {
         MemberId id = createProfile();
         updateDirectly(id, nickname());
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        MemberProfileService service =
-                new MemberProfileService(adapter, Clock.fixed(now, ZoneOffset.UTC), new MemberProperties(null));
+        MemberProfileService service = new MemberProfileService(
+                adapter,
+                Clock.fixed(now, ZoneOffset.UTC),
+                new MemberProperties(null),
+                mock(ProfileImageCleanupRepository.class),
+                mock(ProfileImageStorage.class));
         CountDownLatch ready = new CountDownLatch(2);
         String first = nickname();
         String second = nickname();

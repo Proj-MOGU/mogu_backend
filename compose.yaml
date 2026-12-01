@@ -10,5 +10,45 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
 
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: mogu-local
+      RUSTFS_SECRET_KEY: mogu-local-secret
+      RUSTFS_VOLUMES: /data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - rustfs-data:/data
+
+  storage-init:
+    image: amazon/aws-cli:2.43.0
+    depends_on:
+      rustfs:
+        condition: service_started
+    restart: "no"
+    environment:
+      AWS_ACCESS_KEY_ID: mogu-local
+      AWS_SECRET_ACCESS_KEY: mogu-local-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        attempt=1
+        while [ "$$attempt" -le 30 ]; do
+          if aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket mogu ||
+             aws --endpoint-url http://rustfs:9000 s3api create-bucket --bucket mogu; then
+            exit 0
+          fi
+          if [ "$$attempt" -lt 30 ]; then
+            sleep 1
+          fi
+          attempt=$$((attempt + 1))
+        done
+        echo "Storage bucket initialization failed after 30 attempts" >&2
+        exit 1
+
 volumes:
   postgres-data:
+  rustfs-data:

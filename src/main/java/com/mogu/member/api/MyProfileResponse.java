@@ -39,7 +39,13 @@ public record MyProfileResponse(
                 description = "다음 닉네임 변경 가능 시각 (UTC). 지금 변경할 수 없을 때만 포함",
                 example = "2026-12-09T07:00:00Z",
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        Instant nicknameChangeableAt) {
+        Instant nicknameChangeableAt,
+
+        @Schema(
+                description = "프로필 사진 조회 주소. 10분 동안 유효. 앱에 오래 저장하지 않는다",
+                example = "https://storage.example.com/profile.png",
+                requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String profileImageUrl) {
     static MyProfileResponse from(MyProfileResult result) {
         return new MyProfileResponse(
                 result.memberId().value(),
@@ -47,6 +53,16 @@ public record MyProfileResponse(
                 result.bio(),
                 result.registeredAt(),
                 result.completed(),
-                result.nicknameChangeableAt());
+                result.nicknameChangeableAt(),
+                result.profileImageUrl() == null
+                        ? null
+                        : result.profileImageUrl().toString());
+    }
+
+    @Override
+    public String toString() {
+        return "MyProfileResponse[memberId=" + memberId + ", nickname=" + nickname + ", bio=" + bio
+                + ", registeredAt=" + registeredAt + ", completed=" + completed + ", nicknameChangeableAt="
+                + nicknameChangeableAt + ", profileImageUrl=***]";
     }
 }

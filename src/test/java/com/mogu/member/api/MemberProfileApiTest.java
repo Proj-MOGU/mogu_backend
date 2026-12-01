@@ -1,7 +1,9 @@
 package com.mogu.member.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,6 +20,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,7 +39,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest
+@SpringBootTest(properties = "mogu.member.profile-image.cleanup-enabled=false")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(MemberProfileApiTest.FixedClockConfig.class)
@@ -241,6 +245,120 @@ class MemberProfileApiTest {
             assertThat(body).isEqualTo(expected).doesNotContain(id);
         }
         mvc.perform(get("/api/members/me"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEMBER_PROFILE_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("사진 주소 발급과 확정 및 삭제는 로그인해야 한다")
+    void requiresAuthenticationForProfileImageEndpoints() throws Exception {
+        // given / when / then
+        mvc.perform(post("/api/members/me/profile-image/upload-url")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contentType\":\"image/png\",\"contentLength\":12}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_UNAUTHORIZED"));
+        mvc.perform(put("/api/members/me/profile-image")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"objectKey\":\"unused\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_UNAUTHORIZED"));
+        mvc.perform(delete("/api/members/me/profile-image"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_UNAUTHORIZED"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{}",
+                "{\"contentLength\":12}",
+                "{\"contentType\":\"\",\"contentLength\":12}",
+                "{\"contentType\":\"   \",\"contentLength\":12}",
+                "{\"contentType\":\"image/png\"}",
+                "{\"contentType\":\"image/png\",\"contentLength\":null}",
+                "{\"contentType\":\"image/png\",\"contentLength\":-1}",
+                "{\"contentType\":\"image/png\",\"contentLength\":0}"
+            })
+    @WithLoginMember("b74393cb-270c-46de-b148-c0988b238b09")
+    @DisplayName("업로드 주소 발급의 누락 빈 형식 및 양수가 아닌 길이는 입력 오류다")
+    void validatesProfileImageUploadRequest(String body) throws Exception {
+        // given
+        create("b74393cb-270c-46de-b148-c0988b238b09");
+        // when / then
+        mvc.perform(post("/api/members/me/profile-image/upload-url")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors").isNotEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"objectKey\":null}", "{\"objectKey\":\"\"}", "{\"objectKey\":\"   \"}"})
+    @WithLoginMember("b74393cb-270c-46de-b148-c0988b238b10")
+    @DisplayName("사진 확정의 누락 또는 빈 객체 키는 입력 오류다")
+    void validatesProfileImageConfirmationRequest(String body) throws Exception {
+        // given
+        create("b74393cb-270c-46de-b148-c0988b238b10");
+        // when / then
+        mvc.perform(put("/api/members/me/profile-image")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors[0].field").value("objectKey"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"contentType\":\"text/plain\",\"contentLength\":12}",
+                "{\"contentType\":\"image/png; charset=utf-8\",\"contentLength\":12}",
+                "{\"contentType\":\"image/png\",\"contentLength\":5242881}"
+            })
+    @WithLoginMember("b74393cb-270c-46de-b148-c0988b238b11")
+    @DisplayName("허용하지 않은 사진 형식과 최대 크기 초과는 사진 오류다")
+    void rejectsUnsupportedProfileImageUpload(String body) throws Exception {
+        // given
+        create("b74393cb-270c-46de-b148-c0988b238b11");
+        // when / then
+        mvc.perform(post("/api/members/me/profile-image/upload-url")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEMBER_INVALID_PROFILE_IMAGE"));
+    }
+
+    @Test
+    @WithLoginMember("b74393cb-270c-46de-b148-c0988b238b12")
+    @DisplayName("사진 없는 프로필은 삭제를 반복해도 성공하며 사진 주소를 생략한다")
+    void removesAbsentProfileImageIdempotently() throws Exception {
+        // given
+        create("b74393cb-270c-46de-b148-c0988b238b12");
+        // when / then
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(delete("/api/members/me/profile-image"))
+                    .andExpect(status().isNoContent())
+                    .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                            .isEmpty());
+        }
+        mvc.perform(get("/api/members/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profileImageUrl").doesNotExist());
+    }
+
+    @Test
+    @WithLoginMember("b74393cb-270c-46de-b148-c0988b238b13")
+    @DisplayName("없는 회원의 사진 발급과 삭제는 프로필 없음 오류다")
+    void rejectsImageOperationsForMissingProfile() throws Exception {
+        // given / when / then
+        mvc.perform(post("/api/members/me/profile-image/upload-url")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contentType\":\"image/png\",\"contentLength\":12}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEMBER_PROFILE_NOT_FOUND"));
+        mvc.perform(delete("/api/members/me/profile-image"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("MEMBER_PROFILE_NOT_FOUND"));
     }
