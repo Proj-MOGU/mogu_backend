@@ -56,6 +56,7 @@ class RecruitmentPostMapperTest {
         // when
         var actual = RecruitmentPostMapper.toJpaEntity(post);
         // then
+        assertThat(actual.contentFingerprint()).hasSize(64).isEqualTo(post.contentFingerprint());
         assertThat(actual.id()).isEqualTo(ID);
         assertThat(actual.authorId()).isEqualTo(AUTHOR.value());
         assertThat(actual.type()).isEqualTo(type);
@@ -113,7 +114,8 @@ class RecruitmentPostMapperTest {
                 new BigDecimal("37.5665"),
                 new BigDecimal("126.978"),
                 new BigDecimal("37.5675"),
-                new BigDecimal("126.981"));
+                new BigDecimal("126.981"),
+                null);
         // when
         var actual = RecruitmentPostMapper.toDomain(entity);
         // then

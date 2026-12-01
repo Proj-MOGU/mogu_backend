@@ -3,9 +3,13 @@ package com.mogu.post.domain;
 import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
 import com.mogu.common.post.PostId;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HexFormat;
 import java.util.Objects;
 
 public final class RecruitmentPost {
@@ -169,6 +173,16 @@ public final class RecruitmentPost {
                 storeName,
                 foodCategory,
                 place);
+    }
+
+    public String contentFingerprint() {
+        String content = PostTextNormalizer.forKeywords(title) + "\u0000" + PostTextNormalizer.forKeywords(body);
+        try {
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256", exception);
+        }
     }
 
     public PostStatus statusAt(Instant now) {

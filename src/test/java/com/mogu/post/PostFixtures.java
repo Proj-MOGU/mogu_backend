@@ -24,6 +24,31 @@ public final class PostFixtures {
         return RecruitmentPlace.create(type, " 동네 공원 ", new BigDecimal("37.5665"), new BigDecimal("126.9780"));
     }
 
+    public static RecruitmentPostDraft withText(String field, String value) {
+        var d = draft(
+                field.equals("storeName") ? PostType.DELIVERY : PostType.GROUP_BUY,
+                "감자 공구",
+                4,
+                5000,
+                NOW.plusSeconds(3600));
+        return new RecruitmentPostDraft(
+                d.type(),
+                field.equals("title") ? value : d.title(),
+                field.equals("body") ? value : d.body(),
+                d.capacity(),
+                d.sharePrice(),
+                d.deadline(),
+                d.joinMode(),
+                field.equals("productName") ? value : d.productName(),
+                d.productCategory(),
+                field.equals("storeName") ? value : d.storeName(),
+                d.foodCategory(),
+                field.equals("placeName")
+                        ? RecruitmentPlace.create(
+                                PlaceType.PUBLIC, value, new BigDecimal("37.5665"), new BigDecimal("126.978"))
+                        : d.place());
+    }
+
     public static RecruitmentPostDraft draft() {
         return draft(PostType.GROUP_BUY, " 감자 공구 ", 4, 5000, NOW.plusSeconds(3600));
     }

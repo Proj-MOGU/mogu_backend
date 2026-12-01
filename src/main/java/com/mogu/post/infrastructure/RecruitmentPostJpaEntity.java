@@ -15,6 +15,8 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "post_recruitment")
@@ -101,6 +103,14 @@ public class RecruitmentPostJpaEntity {
     @Column(name = "blurred_longitude", nullable = false, precision = 18, scale = 15)
     private BigDecimal blurredLongitude;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "content_fingerprint", length = 64, columnDefinition = "char(64)")
+    private String contentFingerprint;
+
+    String contentFingerprint() {
+        return contentFingerprint;
+    }
+
     protected RecruitmentPostJpaEntity() {}
 
     RecruitmentPostJpaEntity(
@@ -128,7 +138,9 @@ public class RecruitmentPostJpaEntity {
             BigDecimal latitude,
             BigDecimal longitude,
             BigDecimal blurredLatitude,
-            BigDecimal blurredLongitude) {
+            BigDecimal blurredLongitude,
+            String contentFingerprint) {
+        this.contentFingerprint = contentFingerprint;
         this.id = id;
         this.authorId = authorId;
         this.type = type;
