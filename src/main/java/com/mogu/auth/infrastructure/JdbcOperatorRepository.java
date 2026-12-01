@@ -38,4 +38,14 @@ public class JdbcOperatorRepository implements OperatorRepository {
                 .optional()
                 .map(OperatorId::new);
     }
+
+    @Override
+    public Optional<MemberId> findActiveMemberByOperator(OperatorId operatorId) {
+        Objects.requireNonNull(operatorId, "operatorId is required");
+        return jdbc.sql("SELECT member_id FROM auth_operator WHERE operator_id = :operator AND revoked_at IS NULL")
+                .param("operator", operatorId.value())
+                .query(UUID.class)
+                .optional()
+                .map(MemberId::new);
+    }
 }

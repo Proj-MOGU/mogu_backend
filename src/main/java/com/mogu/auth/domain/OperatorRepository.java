@@ -10,4 +10,6 @@ public interface OperatorRepository {
 
     /** 계정 상태와 관계없이 회수되지 않은 운영 권한의 ID를 조회한다. */
     Optional<OperatorId> findActiveByMember(MemberId memberId);
+    /** 인증 도메인 내부 재인증용: 회수되지 않은 운영자의 회원을 조회한다. */
+    Optional<MemberId> findActiveMemberByOperator(OperatorId operatorId);
 }
