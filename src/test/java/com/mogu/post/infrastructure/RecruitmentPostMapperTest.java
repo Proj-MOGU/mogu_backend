@@ -3,6 +3,7 @@ package com.mogu.post.infrastructure;
 import static com.mogu.post.PostFixtures.*;
 import static org.assertj.core.api.Assertions.*;
 
+import com.mogu.common.post.PostId;
 import com.mogu.post.domain.FoodCategory;
 import com.mogu.post.domain.JoinMode;
 import com.mogu.post.domain.PlaceType;
@@ -26,7 +27,7 @@ class RecruitmentPostMapperTest {
     void mapsToJpaEntity(PostType type) {
         // given
         var post = RecruitmentPost.reconstitute(
-                ID,
+                new PostId(ID),
                 AUTHOR,
                 type,
                 "제목",
@@ -116,7 +117,7 @@ class RecruitmentPostMapperTest {
         // when
         var actual = RecruitmentPostMapper.toDomain(entity);
         // then
-        assertThat(actual.id()).isEqualTo(ID);
+        assertThat(actual.id()).isEqualTo(new PostId(ID));
         assertThat(actual.authorId().value()).isEqualTo(AUTHOR.value());
         assertThat(actual.type()).isEqualTo(type);
         assertThat(actual.title()).isEqualTo("제목");

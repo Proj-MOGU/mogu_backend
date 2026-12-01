@@ -74,7 +74,7 @@ public record PostResponse(
     static PostResponse from(RecruitmentPostResult result) {
         var post = result.post();
         return new PostResponse(
-                post.id(),
+                post.id().value(),
                 post.type(),
                 post.title(),
                 post.body(),

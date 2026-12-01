@@ -5,17 +5,21 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import com.mogu.common.error.BusinessException;
 import com.mogu.common.event.RecruitmentPostCreated;
+import com.mogu.common.post.PostId;
+import com.mogu.post.domain.PostErrorCode;
 import com.mogu.post.domain.PostStatus;
 import com.mogu.post.domain.PostType;
 import com.mogu.post.domain.RecruitmentPost;
 import com.mogu.post.domain.RecruitmentPostRepository;
 import java.util.Optional;
-import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationEventPublisher;
 
 class RecruitmentPostServiceTest {
@@ -28,7 +32,7 @@ class RecruitmentPostServiceTest {
         var publisher = mock(ApplicationEventPublisher.class);
         var service = new RecruitmentPostService(repository, publisher, CLOCK);
         // when
-        UUID id = service.createPost(AUTHOR, draft(type, "제목", 2, 1, NOW.plusSeconds(600)));
+        PostId id = service.createPost(AUTHOR, draft(type, "제목", 2, 1, NOW.plusSeconds(600)));
         // then
         var order = inOrder(repository, publisher);
         order.verify(repository).save(any(RecruitmentPost.class));
@@ -81,11 +85,28 @@ class RecruitmentPostServiceTest {
         assertThat(result.post().status()).isEqualTo(PostStatus.RECRUITING);
     }
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"not-a-uuid", "1-1-1-1-1"})
+    @DisplayName("잘못된 조회 식별자는 저장소 호출 없이 없는 글 오류로 변환한다")
+    void rejectsMalformedIdsAsNotFound(String id) {
+        // given
+        var repository = mock(RecruitmentPostRepository.class);
+        var publisher = mock(ApplicationEventPublisher.class);
+        var service = new RecruitmentPostService(repository, publisher, CLOCK);
+        // when / then
+        assertThatThrownBy(() -> service.getPost(id))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        exception -> assertThat(exception.errorCode()).isEqualTo(PostErrorCode.NOT_FOUND));
+        verifyNoInteractions(repository, publisher);
+    }
+
     @Test
     @DisplayName("등록 이벤트의 모든 필드는 null을 거부한다")
     void rejectsNullEventFields() {
         // given
-        UUID id = UUID.randomUUID();
+        PostId id = PostId.newId();
         var type = RecruitmentPostCreated.PostType.GROUP_BUY;
         // when / then
         assertThatNullPointerException().isThrownBy(() -> new RecruitmentPostCreated(null, AUTHOR, type, NOW));

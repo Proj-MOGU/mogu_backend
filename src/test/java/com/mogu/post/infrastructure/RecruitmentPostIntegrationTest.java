@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.mogu.common.error.BusinessException;
 import com.mogu.common.event.RecruitmentPostCreated;
+import com.mogu.common.post.PostId;
 import com.mogu.post.application.RecruitmentPostService;
 import com.mogu.post.domain.FoodCategory;
 import com.mogu.post.domain.JoinMode;
@@ -92,7 +93,7 @@ class RecruitmentPostIntegrationTest {
                 d.foodCategory(),
                 place(PlaceType.RESIDENCE));
         // when: service transaction commits before the next read transaction
-        UUID id = service.createPost(AUTHOR, input);
+        PostId id = service.createPost(AUTHOR, input);
         var actual = service.getPost(id.toString()).post();
         // then
         assertThat(actual.id()).isEqualTo(id);
@@ -147,11 +148,11 @@ class RecruitmentPostIntegrationTest {
                 null,
                 expected);
         // when: registration commits before reading through SQL and a new service transaction
-        UUID id = service.createPost(AUTHOR, input);
+        PostId id = service.createPost(AUTHOR, input);
         var stored = jdbc.queryForMap("""
             SELECT latitude, longitude, blurred_latitude, blurred_longitude
             FROM post_recruitment WHERE id = ?
-            """, id);
+            """, id.value());
         var actual = service.getPost(id.toString()).post().place();
         // then: these values distinguish truncation from rounding at the sixteenth decimal place
         assertThat((BigDecimal) stored.get("latitude")).isEqualTo(new BigDecimal("37.572345678912345"));
@@ -196,8 +197,9 @@ class RecruitmentPostIntegrationTest {
     @DisplayName("삭제 표시된 글은 없는 글과 같은 오류로 조회를 거절한다")
     void hidesDeletedPosts() {
         // given
-        UUID id = service.createPost(AUTHOR, draft());
-        jdbc.update("UPDATE post_recruitment SET deleted_at = ? WHERE id = ?", java.sql.Timestamp.from(NOW), id);
+        PostId id = service.createPost(AUTHOR, draft());
+        jdbc.update(
+                "UPDATE post_recruitment SET deleted_at = ? WHERE id = ?", java.sql.Timestamp.from(NOW), id.value());
         // when / then
         assertThat(repository.findById(id)).isEmpty();
         assertThatThrownBy(() -> service.getPost(id.toString()))
@@ -210,13 +212,13 @@ class RecruitmentPostIntegrationTest {
     @DisplayName("조회에서만 마감 상태를 판단하고 DB의 모집 상태를 바꾸지 않는다")
     void computesExpiredStatusWithoutDatabaseWrite() {
         // given
-        UUID id = service.createPost(AUTHOR, draft());
-        jdbc.update("UPDATE post_recruitment SET deadline = ? WHERE id = ?", java.sql.Timestamp.from(NOW), id);
+        PostId id = service.createPost(AUTHOR, draft());
+        jdbc.update("UPDATE post_recruitment SET deadline = ? WHERE id = ?", java.sql.Timestamp.from(NOW), id.value());
         // when
         var result = service.getPost(id.toString());
         // then
         assertThat(result.status()).isEqualTo(PostStatus.CLOSED);
-        assertThat(jdbc.queryForObject("SELECT status FROM post_recruitment WHERE id = ?", String.class, id))
+        assertThat(jdbc.queryForObject("SELECT status FROM post_recruitment WHERE id = ?", String.class, id.value()))
                 .isEqualTo("RECRUITING");
     }
 
@@ -225,7 +227,7 @@ class RecruitmentPostIntegrationTest {
     @DisplayName("도메인을 우회한 INSERT의 인원과 분담 금액 위반을 DB CHECK가 거절한다")
     void enforcesDatabaseChecks(int capacity, int currentCount, long price) {
         // given
-        UUID source = service.createPost(AUTHOR, draft());
+        PostId source = service.createPost(AUTHOR, draft());
         long count = count();
         String sql = """
             INSERT INTO post_recruitment (id, author_id, type, title, body, capacity, current_count, share_price,
@@ -238,7 +240,7 @@ class RecruitmentPostIntegrationTest {
             FROM post_recruitment WHERE id = ?
             """;
         // when / then
-        assertThatThrownBy(() -> jdbc.update(sql, UUID.randomUUID(), capacity, currentCount, price, source))
+        assertThatThrownBy(() -> jdbc.update(sql, UUID.randomUUID(), capacity, currentCount, price, source.value()))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
                 .rootCause()
                 .isInstanceOfSatisfying(
@@ -250,7 +252,7 @@ class RecruitmentPostIntegrationTest {
     @DisplayName("같은 식별자로 다시 저장하면 기존 글을 덮어쓰지 않고 실패한다")
     void rejectsDuplicateIdWithoutOverwritingExistingPost() {
         // given: first transaction commits the original post
-        UUID id = service.createPost(AUTHOR, draft());
+        PostId id = service.createPost(AUTHOR, draft());
         var original = service.getPost(id.toString()).post();
         long count = count();
         var duplicate = RecruitmentPost.reconstitute(
@@ -299,7 +301,7 @@ class RecruitmentPostIntegrationTest {
                 new BigDecimal("37.572345678912345"),
                 new BigDecimal("127.032345678912345"));
         var d = draft();
-        UUID id = service.createPost(
+        PostId id = service.createPost(
                 AUTHOR,
                 new RecruitmentPostDraft(
                         d.type(),
@@ -316,7 +318,7 @@ class RecruitmentPostIntegrationTest {
                         residence));
         var original = service.getPost(id.toString()).post();
         var invalid = RecruitmentPost.reconstitute(
-                capacity == 1 ? UUID.randomUUID() : id,
+                capacity == 1 ? PostId.newId() : id,
                 original.authorId(),
                 original.type(),
                 original.title(),

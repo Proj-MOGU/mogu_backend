@@ -1,6 +1,7 @@
 package com.mogu.post.infrastructure;
 
 import com.mogu.common.auth.MemberId;
+import com.mogu.common.post.PostId;
 import com.mogu.post.domain.RecruitmentPlace;
 import com.mogu.post.domain.RecruitmentPost;
 
@@ -9,7 +10,7 @@ final class RecruitmentPostMapper {
 
     static RecruitmentPostJpaEntity toJpaEntity(RecruitmentPost post) {
         return new RecruitmentPostJpaEntity(
-                post.id(),
+                post.id().value(),
                 post.authorId().value(),
                 post.type(),
                 post.title(),
@@ -38,7 +39,7 @@ final class RecruitmentPostMapper {
 
     static RecruitmentPost toDomain(RecruitmentPostJpaEntity entity) {
         return RecruitmentPost.reconstitute(
-                entity.id(),
+                new PostId(entity.id()),
                 new MemberId(entity.authorId()),
                 entity.type(),
                 entity.title(),
