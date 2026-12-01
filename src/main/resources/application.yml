@@ -1,6 +1,10 @@
 spring:
   application:
     name: mogu-backend
+  datasource:
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
   jpa:
     hibernate:
       ddl-auto: validate
