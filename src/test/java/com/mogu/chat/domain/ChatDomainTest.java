@@ -75,5 +75,6 @@ class ChatDomainTest {
         assertThat(message.type()).isEqualTo(ChatMessageType.TEXT);
         assertThat(message.content()).isEqualTo(" hello ");
         assertThat(message.sentAt()).isEqualTo(MICROS);
+        assertThat(message.hiddenForAll()).isFalse();
     }
 }

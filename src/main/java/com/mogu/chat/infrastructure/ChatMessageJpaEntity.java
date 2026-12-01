@@ -38,5 +38,8 @@ public class ChatMessageJpaEntity {
     @Column(name = "sent_at", nullable = false)
     Instant sentAt;
 
+    @Column(name = "hidden_for_all", nullable = false)
+    boolean hiddenForAll;
+
     protected ChatMessageJpaEntity() {}
 }

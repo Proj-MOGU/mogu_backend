@@ -30,9 +30,14 @@
       "ChatMessageResponse" : {
         "properties" : {
           "content" : {
-            "description" : "메시지 내용",
+            "description" : "메시지 내용. 숨김 상태이면 신고된 메시지입니다 안내 문구를 반환합니다",
             "example" : "안녕하세요.",
             "type" : "string"
+          },
+          "hidden" : {
+            "description" : "조회 회원에게 숨겨진 메시지인지 여부",
+            "example" : false,
+            "type" : "boolean"
           },
           "messageId" : {
             "description" : "메시지 식별자",

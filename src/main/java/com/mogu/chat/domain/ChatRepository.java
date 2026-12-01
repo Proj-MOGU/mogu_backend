@@ -4,6 +4,7 @@ import com.mogu.common.auth.MemberId;
 import com.mogu.common.groupbuy.GroupId;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface ChatRepository {
@@ -26,6 +27,22 @@ public interface ChatRepository {
     List<ChatRoom> findActiveRooms(MemberId memberId);
 
     Optional<ChatMessage> findMessage(UUID roomId, MemberId senderId, UUID key);
+
+    Optional<ChatMessage> findMessage(UUID messageId);
+
+    Optional<ChatMessage> findLockedMessage(UUID messageId);
+
+    void updateMessageHiddenForAll(UUID messageId, boolean hiddenForAll);
+
+    Optional<ChatMessageReport> findReport(UUID reportId);
+
+    void insertReport(ChatMessageReport report);
+
+    void updateReport(ChatMessageReport report);
+
+    List<ChatMessageReport> findReports(UUID messageId);
+
+    Set<UUID> findPersonallyHiddenMessageIds(List<UUID> messageIds, MemberId memberId);
 
     void insertMessage(ChatMessage message);
 

@@ -662,7 +662,14 @@ class ChatIntegrationTest {
                 .contains("CHAT_INVALID_MESSAGE_RANGE");
         JsonNode schemas = spec.path("components").path("schemas");
         assertDocumentedProperties(
-                schemas.path("ChatMessageResponse"), "messageId", "seq", "senderId", "type", "content", "sentAt");
+                schemas.path("ChatMessageResponse"),
+                "messageId",
+                "seq",
+                "senderId",
+                "type",
+                "content",
+                "sentAt",
+                "hidden");
         assertDocumentedProperties(schemas.path("ChatRoomResponse"), "roomId", "groupId", "status", "lastSeq");
         assertDocumentedProperties(schemas.path("SendMessageRequest"), "clientMessageKey", "content");
     }
