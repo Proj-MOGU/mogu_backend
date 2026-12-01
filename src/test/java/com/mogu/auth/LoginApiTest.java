@@ -51,7 +51,7 @@ class LoginApiTest extends LoginIntegrationSupport {
 
     @BeforeEach
     void clearRecords() {
-        jdbc.sql("TRUNCATE auth_refresh_token, auth_social_identity, auth_account, auth_used_nonce")
+        jdbc.sql("TRUNCATE auth_refresh_token, auth_social_identity, auth_operator, auth_account, auth_used_nonce")
                 .update();
     }
 
