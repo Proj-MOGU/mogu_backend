@@ -7,10 +7,15 @@ import com.mogu.auth.domain.*;
 import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 
 class WithdrawalServiceTest {
     private final WithdrawalAccountQuery accounts = mock(WithdrawalAccountQuery.class);
@@ -128,6 +133,59 @@ class WithdrawalServiceTest {
         assertThatThrownBy(() -> service.withdraw(id, AuthProvider.KAKAO, "token"))
                 .isSameAs(failure);
         verify(accounts).isWithdrawn(id);
+    }
+
+    @ParameterizedTest
+    @MethodSource("successfulOutcomes")
+    @DisplayName("첫 잠금 실패 뒤 같은 검증 결과로 한 번 재시도하며 이미 탈퇴한 결과도 정상 종료한다")
+    void retriesLockFailureOnce(WithdrawalOutcome outcome) {
+        // given
+        when(verification.verifyToken(AuthProvider.KAKAO, "token")).thenReturn(verified);
+        when(completion.withdraw(id, verified))
+                .thenThrow(new PessimisticLockingFailureException("test"))
+                .thenReturn(outcome);
+        // when / then
+        assertThatCode(() -> service.withdraw(id, AuthProvider.KAKAO, "token")).doesNotThrowAnyException();
+        verify(completion, times(2)).withdraw(id, verified);
+        verify(verification).verifyToken(AuthProvider.KAKAO, "token");
+        verifyNoMoreInteractions(verification, completion);
+    }
+
+    static Stream<WithdrawalOutcome> successfulOutcomes() {
+        return Stream.of(new WithdrawalOutcome.Withdrawn(), new WithdrawalOutcome.AlreadyWithdrawn());
+    }
+
+    @Test
+    @DisplayName("두 번 모두 잠금 실패면 재시도 안내 비즈니스 오류를 반환한다")
+    void exhaustsLockRetry() {
+        // given
+        when(verification.verifyToken(AuthProvider.KAKAO, "token")).thenReturn(verified);
+        when(completion.withdraw(id, verified)).thenThrow(new CannotAcquireLockException("test"));
+        // when / then
+        assertError(AuthErrorCode.RETRY_LATER);
+        verify(completion, times(2)).withdraw(id, verified);
+        verify(verification).verifyToken(AuthProvider.KAKAO, "token");
+    }
+
+    @ParameterizedTest
+    @MethodSource("nonLockFailures")
+    @DisplayName("잠금 실패 외의 예외는 재시도 없이 원래 예외를 전파한다")
+    void propagatesNonLockFailure(RuntimeException failure) {
+        // given
+        when(verification.verifyToken(AuthProvider.KAKAO, "token")).thenReturn(verified);
+        when(completion.withdraw(id, verified)).thenThrow(failure);
+        // when / then
+        assertThatThrownBy(() -> service.withdraw(id, AuthProvider.KAKAO, "token"))
+                .isSameAs(failure);
+        verify(completion).withdraw(id, verified);
+        verify(verification).verifyToken(AuthProvider.KAKAO, "token");
+    }
+
+    static Stream<RuntimeException> nonLockFailures() {
+        return Stream.of(
+                new BusinessException(AuthErrorCode.ACCOUNT_SANCTIONED),
+                new DataIntegrityViolationException("test"),
+                new RuntimeException("test"));
     }
 
     private void assertError(AuthErrorCode error) {

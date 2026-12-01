@@ -30,9 +30,8 @@ public class WithdrawalController {
 
     @Operation(
             summary = "회원 탈퇴",
-            description =
-                    "앱은 POST /api/auth/nonce로 받은 nonce로 소셜 로그인을 다시 해 ID Token을 보낸다. 같은 회원에 연결된 소셜 계정이어야 한다. 이미 탈퇴했으면"
-                            + " 204.")
+            description = "앱은 POST /api/auth/nonce로 받은 nonce로 소셜 로그인을 다시 해 ID Token을 보낸다. 같은 회원에 연결된 소셜 계정이어야 한다."
+                    + " 이미 탈퇴했으면 204.")
     @ApiResponse(responseCode = "204", description = "탈퇴 처리 완료 또는 이미 탈퇴한 회원", content = @Content)
     @ApiResponse(
             responseCode = "400",
@@ -48,7 +47,12 @@ public class WithdrawalController {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "503",
-            description = "소셜 로그인 서비스 일시 장애 (AUTH_PROVIDER_UNAVAILABLE)",
+            description = "소셜 로그인 서비스 일시 장애 (AUTH_PROVIDER_UNAVAILABLE); 동시 처리 충돌로 잠시 후 다시 시도 (AUTH_RETRY_LATER)",
+            headers =
+                    @Header(
+                            name = "Retry-After",
+                            description = "AUTH_RETRY_LATER일 때만 재시도까지 대기할 초 (1초)",
+                            schema = @Schema(type = "integer", example = "1")),
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "429",

@@ -4,10 +4,14 @@ import com.mogu.auth.domain.AuthErrorCode;
 import com.mogu.auth.domain.AuthProvider;
 import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 @Service
 public class WithdrawalService {
+    private static final Logger log = LoggerFactory.getLogger(WithdrawalService.class);
     private final WithdrawalAccountQuery accounts;
     private final SocialTokenVerificationService verification;
     private final WithdrawalCompletionService completion;
@@ -25,7 +29,7 @@ public class WithdrawalService {
         if (accounts.isWithdrawn(memberId)) return;
         try {
             var verified = verification.verifyToken(provider, idToken);
-            completion.withdraw(memberId, verified);
+            withdrawWithRetry(memberId, verified);
         } catch (BusinessException exception) {
             var failure = exception.errorCode() == AuthErrorCode.INVALID_SOCIAL_TOKEN
                     ? new BusinessException(AuthErrorCode.REAUTHENTICATION_FAILED)
@@ -35,6 +39,23 @@ public class WithdrawalService {
                 if (accounts.isWithdrawn(memberId)) return;
             }
             throw failure;
+        }
+    }
+
+    private void withdrawWithRetry(MemberId memberId, VerifiedSocialIdentity verified) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                // 프록시 밖에서 호출해야 커밋 실패도 잡고 다음 시도를 새 트랜잭션으로 시작한다.
+                completion.withdraw(memberId, verified);
+                return;
+            } catch (PessimisticLockingFailureException exception) {
+                log.warn(
+                        "Withdrawal lock failure memberId={} exception={} attempt={}",
+                        memberId.value(),
+                        exception.getClass().getSimpleName(),
+                        attempt);
+                if (attempt == 2) throw new BusinessException(AuthErrorCode.RETRY_LATER);
+            }
         }
     }
 }

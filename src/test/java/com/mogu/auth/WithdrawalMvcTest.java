@@ -125,7 +125,26 @@ class WithdrawalMvcTest {
         // when / then
         withdraw(tokens.issue(id).value(), "kakao", "token")
                 .andExpect(status().is(statusCode))
-                .andExpect(jsonPath("$.code").value(error.code()));
+                .andExpect(jsonPath("$.code").value(error.code()))
+                .andExpect(header().doesNotExist("Retry-After"));
+    }
+
+    @Test
+    @DisplayName("잠금 재시도 소진은 공통 오류 본문과 503 및 1초 재시도 헤더를 반환한다")
+    void returnsRetryLater() throws Exception {
+        // given
+        var id = new MemberId(UUID.randomUUID());
+        doThrow(new BusinessException(AuthErrorCode.RETRY_LATER))
+                .when(service)
+                .withdraw(id, AuthProvider.KAKAO, "token");
+        // when / then
+        withdraw(tokens.issue(id).value(), "kakao", "token")
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AUTH_RETRY_LATER"))
+                .andExpect(jsonPath("$.message").value("잠시 후 다시 시도해 주세요."))
+                .andExpect(jsonPath("$.errors").doesNotExist())
+                .andExpect(jsonPath("$.traceId").doesNotExist())
+                .andExpect(header().string("Retry-After", "1"));
     }
 
     private ResultActions withdraw(String access, String provider, String token) throws Exception {

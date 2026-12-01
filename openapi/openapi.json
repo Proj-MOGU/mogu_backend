@@ -1034,7 +1034,17 @@
                 }
               }
             },
-            "description" : "소셜 로그인 서비스 일시 장애 (AUTH_PROVIDER_UNAVAILABLE)"
+            "description" : "소셜 로그인 서비스 일시 장애 (AUTH_PROVIDER_UNAVAILABLE); 동시 처리 충돌로 잠시 후 다시 시도 (AUTH_RETRY_LATER)",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "AUTH_RETRY_LATER일 때만 재시도까지 대기할 초 (1초)",
+                "schema" : {
+                  "example" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           }
         },
         "summary" : "회원 탈퇴",
