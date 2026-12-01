@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -48,6 +49,7 @@ class WithdrawalTransactionBoundaryTest {
         reset(accounts, verification);
         transactions.committed = 0;
         transactions.rolledBack = 0;
+        transactions.failNextWriteCommit = false;
         var account = AuthAccount.register(
                 id,
                 new DiHash("a".repeat(64)),
@@ -109,6 +111,23 @@ class WithdrawalTransactionBoundaryTest {
         verify(accounts, never()).save(any());
     }
 
+    @Test
+    @DisplayName("커밋 시점의 잠금 실패도 프록시 밖에서 잡아 새 트랜잭션으로 한 번 재시도한다")
+    void retriesFailureDuringCommit() {
+        // given
+        transactions.failNextWriteCommit = true;
+        // when
+        service.withdraw(id, AuthProvider.KAKAO, "token");
+        // then
+        assertThat(transactions.committed).isEqualTo(2);
+        assertThat(transactions.rolledBack).isEqualTo(1);
+        verify(verification).verifyToken(AuthProvider.KAKAO, "token");
+        verify(verification, times(2)).consumeNonce(identity);
+        verify(accounts, times(2)).findByMemberIdForUpdate(id);
+        assertThat(TransactionSynchronizationManager.isActualTransactionActive())
+                .isFalse();
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     @EnableTransactionManagement
     static class Config {
@@ -154,6 +173,11 @@ class WithdrawalTransactionBoundaryTest {
     static class RecordingTransactionManager extends AbstractPlatformTransactionManager {
         int committed;
         int rolledBack;
+        boolean failNextWriteCommit;
+
+        RecordingTransactionManager() {
+            setRollbackOnCommitFailure(true);
+        }
 
         @Override
         protected Object doGetTransaction() {
@@ -165,6 +189,10 @@ class WithdrawalTransactionBoundaryTest {
 
         @Override
         protected void doCommit(DefaultTransactionStatus status) {
+            if (!status.isReadOnly() && failNextWriteCommit) {
+                failNextWriteCommit = false;
+                throw new CannotAcquireLockException("Test commit failure");
+            }
             committed++;
         }
 

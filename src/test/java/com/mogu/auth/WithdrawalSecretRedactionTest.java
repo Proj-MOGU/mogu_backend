@@ -24,11 +24,38 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(OutputCaptureExtension.class)
 class WithdrawalSecretRedactionTest {
+    @Test
+    @DisplayName("잠금 실패 로그는 시도별 한 줄이며 회원과 예외 종류 및 횟수만 기록한다")
+    void lockFailureLogsExcludeSecrets(CapturedOutput output) {
+        // given
+        var id = new MemberId(UUID.randomUUID());
+        var accounts = mock(WithdrawalAccountQuery.class);
+        var verification = mock(SocialTokenVerificationService.class);
+        var completion = mock(WithdrawalCompletionService.class);
+        var identity = new VerifiedSocialIdentity(AuthProvider.KAKAO, "private-subject", "private-nonce");
+        when(verification.verifyToken(AuthProvider.KAKAO, "private-token")).thenReturn(identity);
+        when(completion.withdraw(id, identity)).thenThrow(new CannotAcquireLockException("private SQL message"));
+        var service = new WithdrawalService(accounts, verification, completion);
+        // when / then
+        assertThatThrownBy(() -> service.withdraw(id, AuthProvider.KAKAO, "private-token"))
+                .isInstanceOf(BusinessException.class);
+        var lines = output.getAll()
+                .lines()
+                .filter(line -> line.contains("Withdrawal lock failure"))
+                .toList();
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(0)).contains(id.value().toString(), "CannotAcquireLockException", "attempt=1");
+        assertThat(lines.get(1)).contains(id.value().toString(), "CannotAcquireLockException", "attempt=2");
+        assertThat(output.getAll())
+                .doesNotContain("private-token", "private-nonce", "private-subject", "private SQL message");
+    }
+
     @Test
     @DisplayName("탈퇴 성공과 재인증 및 입력 실패의 DEBUG 로그에 ID Token과 subject 및 이메일이 없다")
     void neverLogsWithdrawalSecrets(CapturedOutput output) throws Exception {
