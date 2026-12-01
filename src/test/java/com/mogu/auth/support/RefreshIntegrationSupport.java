@@ -37,7 +37,8 @@ public abstract class RefreshIntegrationSupport extends LoginIntegrationSupport 
     void resetRefreshRecords() {
         assertThat(clock).isSameAs(testClock);
         ((MutableAuthClock) clock).reset();
-        jdbc.sql("TRUNCATE auth_refresh_token, auth_social_identity, auth_account, auth_used_nonce, auth_sanctioned_di")
+        jdbc.sql(
+                        "TRUNCATE auth_refresh_token, auth_social_identity, auth_operator, auth_account, auth_used_nonce, auth_sanctioned_di")
                 .update();
     }
 

@@ -27,7 +27,7 @@ public abstract class IdentityIntegrationSupport extends LoginIntegrationSupport
 
     @BeforeEach
     void clearIdentityRecords() {
-        jdbc.sql("TRUNCATE auth_refresh_token, auth_social_identity, auth_account, auth_used_nonce, "
+        jdbc.sql("TRUNCATE auth_refresh_token, auth_social_identity, auth_operator, auth_account, auth_used_nonce, "
                         + "auth_sanctioned_di, auth_used_identity_verification, auth_mock_identity_verification")
                 .update();
     }
