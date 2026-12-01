@@ -125,6 +125,7 @@ class ChatMapperTest {
         entity.content = ended ? null : "hello";
         entity.clientMessageKey = ended ? null : KEY;
         entity.sentAt = CREATED;
+        entity.hiddenForAll = ended;
         // when
         var actual = mapper.toDomain(entity);
         // then
@@ -136,6 +137,7 @@ class ChatMapperTest {
         assertThat(actual.content()).isEqualTo(ended ? null : "hello");
         assertThat(actual.clientMessageKey()).isEqualTo(ended ? null : KEY);
         assertThat(actual.sentAt()).isEqualTo(CREATED);
+        assertThat(actual.hiddenForAll()).isEqualTo(ended);
     }
 
     @ParameterizedTest
@@ -151,7 +153,8 @@ class ChatMapperTest {
                 ended ? ChatMessageType.SYSTEM : ChatMessageType.TEXT,
                 ended ? null : "hello",
                 ended ? null : KEY,
-                CREATED);
+                CREATED,
+                ended);
         // when
         var actual = mapper.toJpaEntity(domain);
         // then
@@ -163,5 +166,6 @@ class ChatMapperTest {
         assertThat(actual.content).isEqualTo(ended ? null : "hello");
         assertThat(actual.clientMessageKey).isEqualTo(ended ? null : KEY);
         assertThat(actual.sentAt).isEqualTo(CREATED);
+        assertThat(actual.hiddenForAll).isEqualTo(ended);
     }
 }

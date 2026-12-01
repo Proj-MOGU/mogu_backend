@@ -1,6 +1,7 @@
 package com.mogu.chat.infrastructure;
 
 import com.mogu.chat.domain.ChatMessage;
+import com.mogu.chat.domain.ChatMessageReport;
 import com.mogu.chat.domain.ChatRoom;
 import com.mogu.chat.domain.ChatRoomMember;
 import com.mogu.common.auth.MemberId;
@@ -62,7 +63,8 @@ final class ChatMapper {
                 entity.type,
                 entity.content,
                 entity.clientMessageKey,
-                entity.sentAt);
+                entity.sentAt,
+                entity.hiddenForAll);
     }
 
     ChatMessageJpaEntity toJpaEntity(ChatMessage message) {
@@ -75,6 +77,30 @@ final class ChatMapper {
         entity.content = message.content();
         entity.clientMessageKey = message.clientMessageKey();
         entity.sentAt = message.sentAt();
+        entity.hiddenForAll = message.hiddenForAll();
+        return entity;
+    }
+
+    ChatMessageReport toDomain(ChatMessageReportJpaEntity entity) {
+        return new ChatMessageReport(
+                entity.id,
+                entity.reportId,
+                entity.messageId,
+                new MemberId(entity.reporterId),
+                entity.status,
+                entity.createdAt,
+                entity.updatedAt);
+    }
+
+    ChatMessageReportJpaEntity toJpaEntity(ChatMessageReport report) {
+        var entity = new ChatMessageReportJpaEntity();
+        entity.id = report.id();
+        entity.reportId = report.reportId();
+        entity.messageId = report.messageId();
+        entity.reporterId = report.reporterId().value();
+        entity.status = report.status();
+        entity.createdAt = report.createdAt();
+        entity.updatedAt = report.updatedAt();
         return entity;
     }
 }

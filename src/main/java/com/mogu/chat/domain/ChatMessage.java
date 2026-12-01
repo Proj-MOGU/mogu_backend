@@ -14,7 +14,8 @@ public record ChatMessage(
         ChatMessageType type,
         String content,
         UUID clientMessageKey,
-        Instant sentAt) {
+        Instant sentAt,
+        boolean hiddenForAll) {
     public static ChatMessage text(UUID roomId, long seq, MemberId senderId, String content, UUID key, Instant now) {
         Objects.requireNonNull(senderId);
         Objects.requireNonNull(key);
@@ -29,6 +30,7 @@ public record ChatMessage(
                 ChatMessageType.TEXT,
                 content,
                 key,
-                now.truncatedTo(ChronoUnit.MICROS));
+                now.truncatedTo(ChronoUnit.MICROS),
+                false);
     }
 }

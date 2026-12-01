@@ -1,6 +1,6 @@
 package com.mogu.chat.api;
 
-import com.mogu.chat.domain.ChatMessage;
+import com.mogu.chat.application.ChatMessageResult;
 import com.mogu.chat.domain.ChatMessageType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
@@ -20,17 +20,23 @@ public record ChatMessageResponse(
         UUID senderId,
 
         @Schema(description = "메시지 종류", example = "TEXT") ChatMessageType type,
-        @Schema(description = "메시지 내용", example = "안녕하세요.") String content,
+
+        @Schema(description = "메시지 내용. 숨김 상태이면 신고된 메시지입니다 안내 문구를 반환합니다", example = "안녕하세요.")
+        String content,
 
         @Schema(description = "메시지를 저장한 시각", example = "2026-12-01T07:00:00.123456Z")
-        Instant sentAt) {
-    public static ChatMessageResponse from(ChatMessage message) {
+        Instant sentAt,
+
+        @Schema(description = "조회 회원에게 숨겨진 메시지인지 여부", example = "false")
+        boolean hidden) {
+    public static ChatMessageResponse from(ChatMessageResult message) {
         return new ChatMessageResponse(
                 message.id(),
                 message.seq(),
                 message.senderId() == null ? null : message.senderId().value(),
                 message.type(),
                 message.content(),
-                message.sentAt());
+                message.sentAt(),
+                message.hidden());
     }
 }
