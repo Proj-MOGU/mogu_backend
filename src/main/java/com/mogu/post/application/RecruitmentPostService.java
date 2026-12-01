@@ -3,12 +3,12 @@ package com.mogu.post.application;
 import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
 import com.mogu.common.event.RecruitmentPostCreated;
+import com.mogu.common.post.PostId;
 import com.mogu.post.domain.PostErrorCode;
 import com.mogu.post.domain.RecruitmentPost;
 import com.mogu.post.domain.RecruitmentPostDraft;
 import com.mogu.post.domain.RecruitmentPostRepository;
 import java.time.Clock;
-import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -30,7 +30,7 @@ public class RecruitmentPostService {
     }
 
     @Transactional
-    public UUID createPost(MemberId authorId, RecruitmentPostDraft draft) {
+    public PostId createPost(MemberId authorId, RecruitmentPostDraft draft) {
         RecruitmentPost post = RecruitmentPost.create(authorId, draft, clock.instant());
         repository.save(post);
         publisher.publishEvent(new RecruitmentPostCreated(
@@ -43,11 +43,14 @@ public class RecruitmentPostService {
 
     @Transactional(readOnly = true)
     public RecruitmentPostResult getPost(String postId) {
-        if (postId == null
-                || !postId.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
+        PostId id;
+        try {
+            id = PostId.from(postId);
+        } catch (IllegalArgumentException exception) {
             throw new BusinessException(PostErrorCode.NOT_FOUND);
+        }
         RecruitmentPost post = repository
-                .findById(UUID.fromString(postId))
+                .findById(id)
                 .filter(value -> value.deletedAt() == null)
                 .orElseThrow(() -> new BusinessException(PostErrorCode.NOT_FOUND));
         return new RecruitmentPostResult(post, post.statusAt(clock.instant()));

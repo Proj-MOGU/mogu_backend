@@ -1,10 +1,10 @@
 package com.mogu.post.domain;
 
+import com.mogu.common.post.PostId;
 import java.util.Optional;
-import java.util.UUID;
 
 public interface RecruitmentPostRepository {
     void save(RecruitmentPost post);
 
-    Optional<RecruitmentPost> findById(UUID id);
+    Optional<RecruitmentPost> findById(PostId id);
 }

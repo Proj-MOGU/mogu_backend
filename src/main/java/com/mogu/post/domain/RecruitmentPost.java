@@ -2,14 +2,14 @@ package com.mogu.post.domain;
 
 import com.mogu.common.auth.MemberId;
 import com.mogu.common.error.BusinessException;
+import com.mogu.common.post.PostId;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
-import java.util.UUID;
 
 public final class RecruitmentPost {
-    private final UUID id;
+    private final PostId id;
     private final MemberId authorId;
     private final PostType type;
     private final String title;
@@ -31,7 +31,7 @@ public final class RecruitmentPost {
     private final RecruitmentPlace place;
 
     private RecruitmentPost(
-            UUID id,
+            PostId id,
             MemberId authorId,
             PostType type,
             String title,
@@ -105,7 +105,7 @@ public final class RecruitmentPost {
             storeName = PostText.normalize(draft.storeName(), 1, 30, false, PostErrorCode.INVALID_STORE_NAME);
         }
         return new RecruitmentPost(
-                UUID.randomUUID(),
+                PostId.newId(),
                 authorId,
                 draft.type(),
                 title,
@@ -128,7 +128,7 @@ public final class RecruitmentPost {
     }
 
     public static RecruitmentPost reconstitute(
-            UUID id,
+            PostId id,
             MemberId authorId,
             PostType type,
             String title,
@@ -175,7 +175,7 @@ public final class RecruitmentPost {
         return status == PostStatus.RECRUITING && !now.isBefore(deadline) ? PostStatus.CLOSED : status;
     }
 
-    public UUID id() {
+    public PostId id() {
         return id;
     }
 
