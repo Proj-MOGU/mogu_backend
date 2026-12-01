@@ -47,7 +47,7 @@ public class PostController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<CreatePostResponse> createPost(
             @Parameter(hidden = true) @LoginMember MemberId memberId, @Valid @RequestBody CreatePostRequest request) {
-        UUID id = service.createPost(memberId, request.toDraft());
+        UUID id = service.createPost(memberId, request.toDraft()).value();
         return ResponseEntity.created(URI.create("/api/posts/" + id)).body(new CreatePostResponse(id));
     }
 

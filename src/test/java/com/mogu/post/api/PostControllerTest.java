@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.mogu.common.auth.WithLoginMember;
+import com.mogu.common.post.PostId;
 import com.mogu.post.domain.PlaceType;
 import com.mogu.post.domain.PostStatus;
 import com.mogu.post.domain.PostType;
@@ -164,7 +165,7 @@ class PostControllerTest {
     void returnsSamePostForUppercaseAndMixedCaseUuid() throws Exception {
         // given: a fixed ID guarantees the request actually contains both uppercase and lowercase letters.
         String mixedCaseId = "aBcDeFaB-cDeF-4aBc-8dEf-aBcDeFaBcDeF";
-        UUID id = UUID.fromString(mixedCaseId);
+        PostId id = PostId.from(mixedCaseId);
         var original = RecruitmentPost.create(AUTHOR, draft(), NOW);
         var saved = RecruitmentPost.reconstitute(
                 id,

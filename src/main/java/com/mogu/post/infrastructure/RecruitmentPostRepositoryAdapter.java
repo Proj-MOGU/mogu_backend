@@ -1,11 +1,11 @@
 package com.mogu.post.infrastructure;
 
+import com.mogu.common.post.PostId;
 import com.mogu.post.domain.RecruitmentPost;
 import com.mogu.post.domain.RecruitmentPostRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Repository;
 
@@ -31,9 +31,9 @@ public class RecruitmentPostRepositoryAdapter implements RecruitmentPostReposito
     }
 
     @Override
-    public Optional<RecruitmentPost> findById(UUID id) {
+    public Optional<RecruitmentPost> findById(PostId id) {
         return repository
-                .findById(id)
+                .findById(id.value())
                 .filter(entity -> entity.deletedAt() == null)
                 .map(RecruitmentPostMapper::toDomain);
     }
